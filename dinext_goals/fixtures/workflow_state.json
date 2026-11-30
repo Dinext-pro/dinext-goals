@@ -1,0 +1,20 @@
+[
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-10-02 03:17:35.893514",
+  "name": "Parent Approval",
+  "style": "Warning",
+  "workflow_state_name": "Parent Approval"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": "",
+  "modified": "2026-10-02 03:17:35.907845",
+  "name": "Finance Approval",
+  "style": "Warning",
+  "workflow_state_name": "Finance Approval"
+ }
+]

@@ -8,12 +8,12 @@
 
 <hr>
 
-<p align="center">Заготовка приложения управления целями Dinext. В этой ветке пока находится основа модуля без DocType целей.</p>
+<p align="center">Настройка целей и показателей, кампании целей, контроль результатов через карты целей и согласования.</p>
 
 <p align="center">
-  <img src="docs/assets/readme/overview.png" alt="Пример карты целей из документации платформы Dinext; эта ветка репозитория остаётся заготовкой приложения." width="960">
+  <img src="docs/assets/readme/overview.png" alt="Пример карты целей из документации платформы Dinext." width="960">
 </p>
-<p align="center"><sub>Пример карты целей из документации платформы Dinext; эта ветка репозитория остаётся заготовкой приложения.</sub></p>
+<p align="center"><sub>Пример карты целей из документации платформы Dinext.</sub></p>
 
 <p align="center">
   <a href="https://dinext.ru">Сайт</a> · <a href="https://docs.dinext.ru">Документация</a>
