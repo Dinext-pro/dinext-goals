@@ -483,6 +483,7 @@ def run_campaign(name: str, notify: bool = False) -> dict:
 				code_prefix=row_code_prefix(doc, row),
 				parent_goal=parent,
 				company=doc.company,
+				appraisal_cycle=doc.appraisal_cycle,
 				values=load_values(row),
 				subject_suffix=row_subject_suffix(doc, row),
 			)
@@ -521,6 +522,7 @@ def copy_to_next_period(name: str) -> str:
 	start, end = next_period(source.period_type, source.period_start, source.period_end)
 	doc = frappe.copy_doc(source)
 	doc.period_start, doc.period_end = start, end
+	doc.appraisal_cycle = None
 	label = period_label(source.period_type, start, end)
 	if source.period_label and source.period_label in (source.title or ""):
 		doc.title = source.title.replace(source.period_label, label)

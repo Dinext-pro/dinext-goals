@@ -5,7 +5,7 @@ def email_profiles():
 	approval_states = ("Parent Approval", "Finance Approval")
 	rejection_states = ("Rejected", "Отклонено")
 	return {
-		"Goal": {
+		"Dinext Goal": {
 			"workflow": "Goal Approval",
 			"approval_states": approval_states,
 			"before_configure": _configure_rejection,

@@ -22,7 +22,7 @@
   "custom_workflow_action_email_template": "Dinext Workflow Action",
   "docstatus": 0,
   "doctype": "Workflow",
-  "document_type": "Goal",
+  "document_type": "Dinext Goal",
   "is_active": 1,
   "modified": "2026-11-16 02:14:57.201935",
   "name": "Goal Approval",

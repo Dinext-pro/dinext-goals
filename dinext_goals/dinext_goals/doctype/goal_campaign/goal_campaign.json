@@ -7,6 +7,7 @@
   "title",
   "status",
   "company",
+  "appraisal_cycle",
   "column_break_main",
   "period_type",
   "period_start",
@@ -99,7 +100,7 @@
    "fieldname": "default_parent_goal",
    "fieldtype": "Link",
    "label": "Default Parent Goal",
-   "options": "Goal",
+   "options": "Dinext Goal",
    "description": "Parent of the rows without their own parent goal or parent row."
   },
   {
@@ -147,6 +148,14 @@
    "fieldname": "preview_html",
    "fieldtype": "HTML",
    "label": "Preview"
+  },
+  {
+   "fieldname": "appraisal_cycle",
+   "label": "Appraisal Cycle",
+   "fieldtype": "Link",
+   "options": "Appraisal Cycle",
+   "depends_on": "eval:frappe.boot.dinext_goals_hrms",
+   "no_copy": 1
   }
  ],
  "modified": "2026-10-03 14:00:00.000000",

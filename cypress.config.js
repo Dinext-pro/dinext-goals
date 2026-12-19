@@ -55,8 +55,14 @@ module.exports = {
 			const site = config.env.site || new URL(config.baseUrl).hostname;
 			// Users get a fresh password per run; it is never stored in the repository.
 			const password = `${crypto.randomBytes(18).toString("base64url")}-Aa1`;
-			benchExecute(site, "bootstrap_users", { DINEXT_GOALS_CYPRESS_PASSWORD: password });
-			on("after:run", () => benchExecute(site, "teardown_users"));			config.env.goalsPassword = password;
+			const env = {};
+			if (config.env.goalHrms) {
+				config.env.hrmsKey = "CY-HRMS-" + crypto.randomBytes(6).toString("hex");
+				env.DINEXT_GOALS_HRMS_TEST = config.env.hrmsKey;
+			}
+			benchExecute(site, "bootstrap_users", { ...env, DINEXT_GOALS_CYPRESS_PASSWORD: password });
+			on("after:run", () => benchExecute(site, "teardown_users", env));
+			config.env.goalsPassword = password;
 			return config;
 		},
 		baseUrl: "http://localhost:8000",

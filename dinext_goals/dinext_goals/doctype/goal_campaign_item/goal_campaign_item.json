@@ -61,7 +61,7 @@
    "fieldname": "parent_goal",
    "fieldtype": "Link",
    "label": "Parent Goal",
-   "options": "Goal"
+   "options": "Dinext Goal"
   },
   {
    "fieldname": "parent_row",
@@ -121,7 +121,7 @@
    "fieldname": "root_goal",
    "fieldtype": "Link",
    "label": "Root Goal",
-   "options": "Goal",
+   "options": "Dinext Goal",
    "read_only": 1,
    "in_list_view": 1,
    "columns": 1,

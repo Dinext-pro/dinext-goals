@@ -63,17 +63,17 @@ jobs:
           import json
           from pathlib import Path
           from runpy import run_path
-          import subprocess
 
           support = Path("ci-support/.github/ci")
           catalog_path = support / "public-apps.json"
           catalog = json.loads(catalog_path.read_text())
           pins = run_path(str(support / "workflow_acceptance.py"))["DEPENDENCIES"]
-          pins["dinext_common"] = subprocess.check_output(
-              ["git", "-C", "ci-support", "rev-parse", "HEAD"], text=True
-          ).strip()
+          pins["dinext_common"] = "caa7bb9765bbe2025bfa9bc5625839fddbd4bea1"
           for app, revision in pins.items():
               catalog[app]["ci_sha"] = revision
+          test_dependencies = catalog["dinext_goals"].setdefault("test_dependencies", [])
+          if "hrms" not in test_dependencies:
+              test_dependencies.append("hrms")
           catalog_path.write_text(json.dumps(catalog))
           PYTHON
       - name: Build disposable bench and run server tests
@@ -84,6 +84,23 @@ jobs:
           DINEXT_DOCS_AGENT_ENABLED: '0'
           DINEXT_WIKI_PUBLISH_ENABLED: '0'
         run: python ci-support/.github/ci/bench_tests.py "$GITHUB_WORKSPACE"
+      - name: Verify HRMS integration tests ran successfully
+        run: |
+          python - "$RUNNER_TEMP/dinext_goals-unit.xml" <<'PYTHON'
+          import sys
+          import xml.etree.ElementTree as ET
+          cases = [
+              case for case in ET.parse(sys.argv[1]).iter("testcase")
+              if "test_hrms" in case.get("classname", "")
+          ]
+          expected = {
+              "test_rollup_weighted_score_and_standard_average",
+              "test_protected_hr_content_and_status",
+              "test_migrate_legacy_once",
+          }
+          assert expected.issubset(case.get("name") for case in cases), "HRMS tests are missing"
+          assert all(case.find(tag) is None for case in cases for tag in ("error", "failure", "skipped"))
+          PYTHON
       - name: Test Goals approvals on a fresh site with required apps
         run: |
           set -euo pipefail
@@ -138,12 +155,22 @@ jobs:
             --project "$bench_dir/apps/dinext_goals" --browser electron --headless \
             --config-file cypress.navigation-icons.config.cjs \
             --reporter junit --reporter-options "mochaFile=$output/cypress.xml"
+          DINEXT_BENCH_PATH="$bench_dir" "$RUNNER_TEMP/cypress-tools/node_modules/.bin/cypress" run \
+            --project "$bench_dir/apps/dinext_goals" --browser electron --headless \
+            --config baseUrl=http://127.0.0.1:8000 --env site=ci.test,goalHrms=true \
+            --spec cypress/integration/appraisal.js \
+            --reporter junit --reporter-options "mochaFile=$output/cypress-hrms.xml"
           python - "$output/cypress.xml" <<'PYTHON'
           import sys
           import xml.etree.ElementTree as ET
           cases = list(ET.parse(sys.argv[1]).iter("testcase"))
           assert len(cases) == 1
           assert all(cases[0].find(tag) is None for tag in ("error", "failure", "skipped"))
+          from pathlib import Path
+          hrms = Path(sys.argv[1]).with_name("cypress-hrms.xml")
+          hrms_cases = list(ET.parse(hrms).iter("testcase"))
+          assert len(hrms_cases) == 3
+          assert all(case.find(tag) is None for case in hrms_cases for tag in ("error", "failure", "skipped"))
           PYTHON
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()

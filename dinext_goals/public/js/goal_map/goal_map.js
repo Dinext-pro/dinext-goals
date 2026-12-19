@@ -202,7 +202,7 @@ export class GoalMap {
 				fieldname: "root",
 				label: __("Root Goal"),
 				fieldtype: "Link",
-				options: "Goal",
+				options: "Dinext Goal",
 				change: reload,
 			}),
 			status: this.page.add_field({
@@ -1001,7 +1001,7 @@ export class GoalMap {
 		if (params.dataType !== "node" || !params.data) return;
 		const item = params.data;
 		if (item.kind === "goal") {
-			frappe.set_route("Form", "Goal", item.goal);
+			frappe.set_route("Form", "Dinext Goal", item.goal);
 		} else if (item.kind === "linked" && item.card && !item.card.restricted && !item.card.error) {
 			frappe.route_options = item.card.route_options || {};
 			frappe.set_route("List", item.card.doctype);

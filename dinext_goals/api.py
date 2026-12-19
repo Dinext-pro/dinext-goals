@@ -191,6 +191,7 @@ def create_goals_from_template(
 	company: str | None = None,
 	values: str | dict | None = None,
 	subject_suffix: str | None = None,
+	appraisal_cycle: str | None = None,
 ) -> list[str]:
 	frappe.has_permission("Goal Template", "read", doc=template, throw=True)
 	return templates.create_goals(
@@ -202,6 +203,7 @@ def create_goals_from_template(
 		company=company,
 		values=_loads(values) or {},
 		subject_suffix=subject_suffix,
+		appraisal_cycle=appraisal_cycle,
 	)
 
 

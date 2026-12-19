@@ -17,6 +17,8 @@ from dinext_goals.progress import engine, formulas, scale
 from dinext_goals.providers import get_provider
 
 COPIED_FIELDS = (
+	"include_in_appraisal",
+	"appraisal_kra",
 	"is_group",
 	"weight",
 	"priority",
@@ -85,6 +87,8 @@ def validate_template(doc) -> None:
 		frappe.throw(_("Add at least one goal to the template"))
 	by_key = {item.item_key: item for item in items}
 	for item in items:
+		if cint(item.include_in_appraisal) and not item.appraisal_kra:
+			frappe.throw(_("Select a KRA for template item {0}.").format(item.item_key))
 		if item.parent_key and not cint(by_key[item.parent_key].is_group):
 			frappe.throw(
 				_("Item {0}: parent item {1} must be a group").format(item.item_key, item.parent_key)
@@ -194,6 +198,7 @@ def create_goals(
 	values: dict | None = None,
 	subject_suffix: str | None = None,
 	end_date=None,
+	appraisal_cycle: str | None = None,
 ) -> list[str]:
 	"""Create the template tree; with ``end_date`` (a period end) items without their own duration
 	span up to it and the other items end no later than it."""
@@ -237,6 +242,7 @@ def create_goals(
 				"exp_start_date": goal_start,
 				"exp_end_date": goal_end,
 				"goal_template": doc.name,
+				"appraisal_cycle": appraisal_cycle if item.include_in_appraisal else None,
 			}
 		)
 		parent = created.get(item.parent_key) if item.parent_key else parent_goal

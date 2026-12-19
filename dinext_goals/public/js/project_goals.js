@@ -3,7 +3,7 @@ frappe.ui.form.on("Project", {
 		keep_goals_connection(frm);
 	},
 	refresh(frm) {
-		if (frm.is_new() || !frappe.model.can_read("Goal")) {
+		if (frm.is_new() || !frappe.model.can_read("Dinext Goal")) {
 			return;
 		}
 		frm.add_custom_button(
@@ -29,9 +29,9 @@ function keep_goals_connection(frm) {
 	dashboard.render_links = function () {
 		const data = this.data;
 		const transactions = (data && data.transactions) || [];
-		const listed = transactions.some((group) => (group.items || []).includes("Goal"));
-		if (data && !listed && frappe.model.can_read("Goal")) {
-			data.transactions = transactions.concat([{ label: __("Goals"), items: ["Goal"] }]);
+		const listed = transactions.some((group) => (group.items || []).includes("Dinext Goal"));
+		if (data && !listed && frappe.model.can_read("Dinext Goal")) {
+			data.transactions = transactions.concat([{ label: __("Goals"), items: ["Dinext Goal"] }]);
 			data.non_standard_fieldnames = { ...(data.non_standard_fieldnames || {}), Goal: "project" };
 		}
 		return render_links();

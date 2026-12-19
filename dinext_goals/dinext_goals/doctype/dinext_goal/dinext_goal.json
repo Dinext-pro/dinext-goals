@@ -40,6 +40,16 @@
   "children_html",
   "description_section",
   "description",
+  "appraisal_section",
+  "include_in_appraisal",
+  "appraisal_employee",
+  "appraisal_cycle",
+  "appraisal_kra",
+  "appraisal_column",
+  "appraisal_sync_status",
+  "appraisal_sync_error",
+  "appraisal_links",
+  "legacy_hr_goal",
   "metric_tab",
   "metric_type",
   "unit",
@@ -591,6 +601,83 @@
    "label": "Approver Users",
    "no_copy": 1,
    "read_only": 1
+  },
+  {
+   "fieldname": "appraisal_section",
+   "label": "Employee Appraisal",
+   "fieldtype": "Section Break",
+   "depends_on": "eval:frappe.boot.dinext_goals_hrms"
+  },
+  {
+   "fieldname": "include_in_appraisal",
+   "label": "Include in Appraisal",
+   "fieldtype": "Check",
+   "default": "0",
+   "depends_on": "eval:frappe.boot.dinext_goals_hrms",
+   "read_only_depends_on": "eval:doc.status && doc.status!='Draft'"
+  },
+  {
+   "fieldname": "appraisal_employee",
+   "label": "Employee",
+   "fieldtype": "Link",
+   "options": "Employee",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "eval:frappe.boot.dinext_goals_hrms && doc.include_in_appraisal",
+   "search_index": 1
+  },
+  {
+   "fieldname": "appraisal_cycle",
+   "label": "Appraisal Cycle",
+   "fieldtype": "Link",
+   "options": "Appraisal Cycle",
+   "depends_on": "eval:frappe.boot.dinext_goals_hrms && doc.include_in_appraisal",
+   "no_copy": 1,
+   "mandatory_depends_on": "eval:frappe.boot.dinext_goals_hrms && doc.include_in_appraisal",
+   "read_only_depends_on": "eval:doc.status && doc.status!='Draft'",
+   "search_index": 1
+  },
+  {
+   "fieldname": "appraisal_kra",
+   "label": "KRA",
+   "fieldtype": "Link",
+   "options": "KRA",
+   "depends_on": "eval:frappe.boot.dinext_goals_hrms && doc.include_in_appraisal",
+   "mandatory_depends_on": "eval:frappe.boot.dinext_goals_hrms && doc.include_in_appraisal",
+   "read_only_depends_on": "eval:doc.status && doc.status!='Draft'"
+  },
+  {
+   "fieldname": "appraisal_column",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "appraisal_sync_status",
+   "label": "Appraisal Sync Status",
+   "fieldtype": "Read Only",
+   "no_copy": 1,
+   "depends_on": "eval:frappe.boot.dinext_goals_hrms && doc.include_in_appraisal"
+  },
+  {
+   "fieldname": "appraisal_sync_error",
+   "label": "Synchronization Error",
+   "fieldtype": "Small Text",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "eval:frappe.boot.dinext_goals_hrms && doc.include_in_appraisal && doc.appraisal_sync_error"
+  },
+  {
+   "fieldname": "appraisal_links",
+   "label": "Appraisal Links",
+   "fieldtype": "HTML",
+   "depends_on": "eval:frappe.boot.dinext_goals_hrms && doc.include_in_appraisal"
+  },
+  {
+   "fieldname": "legacy_hr_goal",
+   "label": "Original HRMS Goal",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1
   }
  ],
  "links": [
@@ -602,7 +689,7 @@
  "modified": "2026-11-07 15:10:39.845836",
  "modified_by": "Administrator",
  "module": "Dinext Goals",
- "name": "Goal",
+ "name": "Dinext Goal",
  "naming_rule": "Expression",
  "owner": "Administrator",
  "permissions": [
