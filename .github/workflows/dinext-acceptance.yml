@@ -68,7 +68,7 @@ jobs:
           catalog_path = support / "public-apps.json"
           catalog = json.loads(catalog_path.read_text())
           pins = run_path(str(support / "workflow_acceptance.py"))["DEPENDENCIES"]
-          pins["dinext_common"] = "82645ac6dbc4b049c5b20d0efb06612f45f7679c"
+          pins["dinext_common"] = "8db272812199deef9dbf8f4e79f287d7aacaa7ba"
           for app, revision in pins.items():
               catalog[app]["ci_sha"] = revision
           test_dependencies = catalog["dinext_goals"].setdefault("test_dependencies", [])
