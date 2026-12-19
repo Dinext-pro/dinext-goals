@@ -68,7 +68,7 @@ jobs:
           catalog_path = support / "public-apps.json"
           catalog = json.loads(catalog_path.read_text())
           pins = run_path(str(support / "workflow_acceptance.py"))["DEPENDENCIES"]
-          pins["dinext_common"] = "caa7bb9765bbe2025bfa9bc5625839fddbd4bea1"
+          pins["dinext_common"] = "82645ac6dbc4b049c5b20d0efb06612f45f7679c"
           for app, revision in pins.items():
               catalog[app]["ci_sha"] = revision
           test_dependencies = catalog["dinext_goals"].setdefault("test_dependencies", [])
@@ -100,6 +100,21 @@ jobs:
           }
           assert expected.issubset(case.get("name") for case in cases), "HRMS tests are missing"
           assert all(case.find(tag) is None for case in cases for tag in ("error", "failure", "skipped"))
+          PYTHON
+      - name: Verify appraisal fingerprints with current Dinext Common
+        run: |
+          set -euo pipefail
+          output="$RUNNER_TEMP/goals-navigation"
+          mkdir -p "$output"
+          cd "$RUNNER_TEMP/dinext-test-bench"
+          bench --site ci.test run-tests --app dinext_goals --module dinext_goals.tests.hrms_common \
+            --skip-test-records --junit-xml-output="$output/appraisal-fingerprint.xml"
+          python - "$output/appraisal-fingerprint.xml" <<'PYTHON'
+          import sys
+          import xml.etree.ElementTree as ET
+          cases = list(ET.parse(sys.argv[1]).iter("testcase"))
+          assert len(cases) == 1
+          assert all(cases[0].find(tag) is None for tag in ("error", "failure", "skipped"))
           PYTHON
       - name: Test Goals approvals on a fresh site with required apps
         run: |
@@ -158,7 +173,7 @@ jobs:
           DINEXT_BENCH_PATH="$bench_dir" "$RUNNER_TEMP/cypress-tools/node_modules/.bin/cypress" run \
             --project "$bench_dir/apps/dinext_goals" --browser electron --headless \
             --config baseUrl=http://127.0.0.1:8000 --env site=ci.test,goalHrms=true \
-            --spec cypress/integration/appraisal.js \
+            --spec "$bench_dir/apps/dinext_goals/cypress/integration/appraisal.js" \
             --reporter junit --reporter-options "mochaFile=$output/cypress-hrms.xml"
           python - "$output/cypress.xml" <<'PYTHON'
           import sys

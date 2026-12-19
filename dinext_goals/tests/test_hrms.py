@@ -113,24 +113,10 @@ class TestGoalPublication(GoalTestCase):
 		self.assertTrue(name, self.reload(doc.name).appraisal_sync_error)
 		return frappe.get_doc("Goal", name)
 
-	def test_signature_keeps_unselected_goals_and_covers_selected_kra(self):
-		from dinext_common.workflow_approval.engine import get_content_fingerprint
-
-		doc = make_goal(self.key)
-		workflow = frappe.get_doc("Workflow", "Goal Approval")
-		plain = get_content_fingerprint(doc, workflow).canonical_json
-		self.assertNotIn("appraisal_kra", plain)
-		self.assertNotIn("include_in_appraisal", plain)
-		doc.update(self.fields)
-		doc.save()
-		selected = get_content_fingerprint(doc, workflow).digest
-		doc.appraisal_kra = self.kras[1]
-		self.assertNotEqual(get_content_fingerprint(doc, workflow).digest, selected)
-
 	def test_real_workflow_publishes_only_on_approval(self):
-		parent = make_group(self.key, owner=MANAGER)
-		doc = make_goal(self.key, parents=[parent.name], current_value=45, **self.fields)
 		with patch.dict(frappe.local.conf, enable_parallel_workflow_approval=True):
+			parent = make_group(self.key, owner=MANAGER)
+			doc = make_goal(self.key, parents=[parent.name], current_value=45, **self.fields)
 			act(OWNER, doc.name, "Submit for Approval")
 			act(MANAGER, doc.name, "Approve")
 			self.assertFalse(frappe.db.exists("Goal", {"custom_dinext_goal": doc.name}))
