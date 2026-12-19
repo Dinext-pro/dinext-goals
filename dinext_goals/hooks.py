@@ -78,7 +78,7 @@ website_redirects = [
 doctype_js = {
 	"Goal": "public/js/hr_goal.js",
 	"Appraisal": "public/js/appraisal_goals.js",
-	"Appraisal Cycle": "public/js/appraisal_goals.js",
+	"Appraisal Cycle": "public/js/appraisal_cycle_goals.js",
 	"Project": "public/js/project_goals.js",
 	"Dinext Goal": "public/js/goals_common.js",
 	"Goal Template": "public/js/goals_common.js",

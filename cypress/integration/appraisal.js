@@ -17,7 +17,17 @@ suite("Dinext Goals and Frappe HR", () => {
 		cy.window().its("frappe.boot.dinext_goals_hrms").should("be.true");
 		cy.window().its("cur_frm.doc.appraisal_sync_status").should("eq", "Synchronized");
 		cy.get('[data-fieldname="appraisal_links"] a').should("have.attr", "href").and("include", key);
-		form("appraisal", key);
+		form("appraisal-cycle", key);
+		button("View Goals");
+		cy.location("pathname").should("include", "/app/dinext-goal");
+		cy.window().should((win) => {
+			expect(win.cur_list.doctype).to.eq("Dinext Goal");
+			const fields = win.cur_list.filter_area.get().filter((f) => f[3] === key).map((f) => f[1]);
+			expect(fields).to.include("appraisal_cycle");
+		});
+		cy.window().then((win) => win.frappe.set_route("Form", "Appraisal", key));
+		cy.window().its("cur_frm.doc.doctype").should("eq", "Appraisal");
+		cy.window().its("cur_frm.doc.name").should("eq", key);
 		button("View Goals");
 		cy.location("pathname").should("include", "/app/dinext-goal");
 		cy.window().should((win) => {
