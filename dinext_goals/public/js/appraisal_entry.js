@@ -41,12 +41,7 @@ dinext_goals.add_appraisal_links = function (frm) {
 	const context = { company: frm.doc.company, appraisal_cycle: filters.appraisal_cycle };
 	if (frm.doc.employee) context.employee = frm.doc.employee;
 	if (frappe.model.can_read("Dinext Goal")) {
-		frm.remove_custom_button(__("View Goals"));
-		frm.add_custom_button(__("View Goals"), () => frappe.set_route("List", "Dinext Goal", filters));
-		frm.add_custom_button(__("HRMS Goal Tree"), () => {
-			frappe.route_options = context;
-			frappe.set_route("Tree", "Goal");
-		});
+		frm.add_custom_button(__("View Dinext Goals"), () => frappe.set_route("List", "Dinext Goal", filters));
 	}
 	if (frappe.model.can_create("Dinext Goal") && frm.doc.status !== "Completed" && !frm.doc.docstatus) {
 		frm.add_custom_button(__("New Dinext Goal"), () => dinext_goals.new_from_hr(context));
