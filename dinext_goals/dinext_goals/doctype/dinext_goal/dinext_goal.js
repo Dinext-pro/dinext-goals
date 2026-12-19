@@ -25,8 +25,11 @@
 	const COLORS = { actual: "#1b3bff", planned: "#c482f7", value: "#16a34a", valuePlan: "#86efac" };
 	let providers = null;
 
-	frappe.ui.form.on("Goal", {
+	frappe.ui.form.on("Dinext Goal", {
 		setup(frm) {
+			frm.set_query("appraisal_cycle", () => ({
+				filters: { status: ["!=", "Completed"], ...(frm.doc.company ? {company: frm.doc.company} : {}) },
+			}));
 			frm.set_query("parent_goal", "parents", () => ({
 				filters: { is_group: 1, name: ["!=", frm.doc.name || ""] },
 			}));
@@ -40,6 +43,7 @@
 				render_effective_params(frm);
 			});
 			add_buttons(frm);
+			render_appraisal(frm);
 			render_children(frm);
 			render_headline(frm);
 			render_trend(frm);
@@ -63,6 +67,22 @@
 			render_provider_cards(frm);
 		},
 	});
+
+	function render_appraisal(frm) {
+		if (frm.is_new() || !frappe.boot.dinext_goals_hrms || !frm.doc.include_in_appraisal) return;
+		const wrapper = frm.fields_dict.appraisal_links.$wrapper.empty();
+		const goal = frm.doc.name;
+		const api = "dinext_goals.integrations.hrms.";
+		if (frm.doc.appraisal_sync_error && frm.perm[0]?.write) {
+			frm.add_custom_button(__("Retry synchronization"), () =>
+				frappe.xcall(api + "retry", {goal}).then(() => frm.reload_doc()));
+		}
+		frappe.xcall(api + "review_link", {goal}).then((review) => {
+			if (!review || frm.doc.name !== goal) return;
+			$("<a>").attr("href", frappe.utils.get_form_link("Appraisal", review))
+				.text(__("Open Appraisal")).appendTo(wrapper.empty());
+		});
+	}
 
 	function load_providers() {
 		return dinext_goals.load_providers().then((rows) => {
@@ -101,7 +121,7 @@
 		if (can_write(frm) && !FROZEN.includes(status)) {
 			frm.add_custom_button(__("Recalculate Progress"), () => recalculate(frm));
 		}
-		if (frm.doc.is_group && !FROZEN.includes(status) && frappe.model.can_create("Goal")) {
+		if (frm.doc.is_group && !FROZEN.includes(status) && frappe.model.can_create("Dinext Goal")) {
 			frm.add_custom_button(__("Add Child Goal"), () => add_child_goal(frm));
 		}
 		if (can_write(frm)) {
@@ -144,8 +164,8 @@
 	}
 
 	function add_child_goal(frm) {
-		frappe.model.with_doctype("Goal", () => {
-			const doc = frappe.model.get_new_doc("Goal");
+		frappe.model.with_doctype("Dinext Goal", () => {
+			const doc = frappe.model.get_new_doc("Dinext Goal");
 			Object.assign(doc, {
 				goal_type: frm.doc.goal_type,
 				company: frm.doc.company,
@@ -157,7 +177,7 @@
 			const row = frappe.model.add_child(doc, "parents");
 			row.parent_goal = frm.doc.name;
 			row.parent_subject = frm.doc.subject;
-			frappe.set_route("Form", "Goal", doc.name);
+			frappe.set_route("Form", "Dinext Goal", doc.name);
 		});
 	}
 
@@ -297,7 +317,7 @@
 					if (link.error) {
 						return `<div>${esc(link.code)}: ${esc(link.error)}</div>`;
 					}
-					const href = frappe.utils.get_form_link(link.doctype || "Goal", link.name);
+					const href = frappe.utils.get_form_link(link.doctype || "Dinext Goal", link.name);
 					return `<div><a href="${href}">${esc(link.label || link.name)}</a></div>`;
 				})
 				.join("");
@@ -342,7 +362,7 @@
 				<div class="dinext-goal-child">
 					<div class="dinext-goal-child-title">
 						<span class="dinext-goal-rag-dot ${rag_class(row.rag_status)}"></span>
-						<a href="/app/goal/${encodeURIComponent(row.name)}">${esc(row.subject)}</a>
+						<a href="/app/dinext-goal/${encodeURIComponent(row.name)}">${esc(row.subject)}</a>
 						<span class="text-muted small">${esc(row.owner_name)} · ${esc(__(row.status))} · ${__("weight")} ${fmt_number(row.weight)}</span>
 					</div>
 					<div class="dinext-goal-progress" title="${__("Planned", null, "Goal")}: ${fmt_number(row.planned_progress)}%">
@@ -392,7 +412,7 @@
 			const body = rows
 				.map((r) => {
 					const source = r.inherited
-						? `<a href="/app/goal/${encodeURIComponent(r.source)}">${esc(r.source_title || r.source)}</a>`
+						? `<a href="/app/dinext-goal/${encodeURIComponent(r.source)}">${esc(r.source_title || r.source)}</a>`
 						: `<span class="text-muted">${__("This goal")}</span>`;
 					return `<tr>
 						<td><code>${esc(r.code)}</code></td>

@@ -31,7 +31,7 @@ class TestAppBootstrap(FrappeTestCase):
 	def test_approval_workflow(self):
 		workflow = frappe.get_doc("Workflow", WORKFLOW_NAME)
 		self.assertTrue(workflow.is_active)
-		self.assertEqual(workflow.document_type, "Goal")
+		self.assertEqual(workflow.document_type, "Dinext Goal")
 		self.assertEqual(
 			{s.state for s in workflow.states}, {"Draft", "Parent Approval", "Finance Approval", "Approved", "Rejected"}
 		)
@@ -47,11 +47,11 @@ class TestAppBootstrap(FrappeTestCase):
 	def test_hooks(self):
 		self.assertIn("dinext_goals.tasks.daily", frappe.get_hooks("scheduler_events")["daily"])
 		self.assertIn(
-			"dinext_goals.goals.permissions.goal_has_permission", frappe.get_hooks("has_permission")["Goal"]
+			"dinext_goals.goals.permissions.goal_has_permission", frappe.get_hooks("has_permission")["Dinext Goal"]
 		)
 		self.assertIn(
 			"dinext_goals.goals.permissions.goal_query_conditions",
-			frappe.get_hooks("permission_query_conditions")["Goal"],
+			frappe.get_hooks("permission_query_conditions")["Dinext Goal"],
 		)
 		self.assertIn(
 			"dinext_goals.goals.permissions.goal_log_query_conditions",
@@ -62,7 +62,7 @@ class TestAppBootstrap(FrappeTestCase):
 			for doctype, fields in entry.items():
 				excluded.setdefault(doctype, set()).update(fields)
 		for field in ("progress", "current_value", "result_value", "approver_users", "status"):
-			self.assertIn(field, excluded["Goal"])
+			self.assertIn(field, excluded["Dinext Goal"])
 
 	def test_goal_template_fixtures(self):
 		expected = {
@@ -108,7 +108,7 @@ class TestAppBootstrap(FrappeTestCase):
 		self.assertEqual({row.number_card_name for row in workspace.number_cards}, set(NUMBER_CARDS))
 		self.assertEqual({row.chart_name for row in workspace.charts}, set(CHARTS))
 		self.assertTrue(
-			{"Goal", "Goal Template", "Goal Campaign", "goal-map"}
+			{"Dinext Goal", "Goal Template", "Goal Campaign", "goal-map"}
 			<= {row.link_to for row in workspace.shortcuts}
 		)
 		self.assertTrue(frappe.db.exists("Page", "goal-map"))

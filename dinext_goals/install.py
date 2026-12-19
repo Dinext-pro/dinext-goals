@@ -19,7 +19,10 @@ def ensure_settings_defaults() -> None:
 
 
 def after_install() -> None:
+	from dinext_goals.integrations.hrms_setup import setup
+
 	ensure_settings_defaults()
+	setup()
 
 
 def drop_previous_workspace() -> None:
@@ -31,3 +34,6 @@ def drop_previous_workspace() -> None:
 def after_migrate() -> None:
 	ensure_settings_defaults()
 	drop_previous_workspace()
+	from dinext_goals.integrations.hrms_setup import setup
+
+	setup()

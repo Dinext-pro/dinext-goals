@@ -12,6 +12,7 @@ import json
 import os
 
 import frappe
+from frappe.sessions import clear_sessions
 from frappe.tests.ui_test_helpers import whitelist_for_tests
 from frappe.utils import add_days, nowdate
 from frappe.utils.password import update_password
@@ -60,17 +61,29 @@ def bootstrap_users() -> dict:
 		user.language = "ru"
 		user.enabled = 1
 		user.save(ignore_permissions=True)
+		if os.environ.get("DINEXT_GOALS_HRMS_TEST") and email == MANAGER:
+			roles = (*roles, "HR Manager", "HR User")
 		user.add_roles(*roles, *(role for role in SITE_ROLES[email] if frappe.db.exists("Role", role)))
 		update_password(email, password)
+	if os.environ.get("DINEXT_GOALS_HRMS_TEST"):
+		from dinext_goals.tests.hrms_ui import seed
+
+		seed()
 	frappe.db.commit()
 	return {"manager": MANAGER, "owner": OWNER}
 
 
 def teardown_users() -> None:
-	_cleanup()
+	if os.environ.get("DINEXT_GOALS_HRMS_TEST"):
+		from dinext_goals.tests.hrms_ui import cleanup
+
+		cleanup()
+	else:
+		_cleanup()
 	for email in USERS:
 		if frappe.db.exists("User", email):
-			frappe.delete_doc("User", email, ignore_permissions=True, force=True)
+			clear_sessions(email, force=True)
+			frappe.delete_doc("User", email, ignore_permissions=True, force=True, delete_permanently=True)
 	frappe.db.commit()
 
 

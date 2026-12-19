@@ -74,10 +74,10 @@ class TestMetricDrilldown(GoalTestCase):
 			progress_method="Auto",
 			metric_source="Python Rule",
 			calculation_rule="1",
-			calculation_drilldown_rule='documents("Goal", {"status": "Active"})',
+			calculation_drilldown_rule='documents("Dinext Goal", {"status": "Active"})',
 			target_source="Formula",
 			target_formula="2",
-			target_drilldown_formula='documents("Goal", names=["GOAL-MISSING"])',
+			target_drilldown_formula='documents("Dinext Goal", names=["GOAL-MISSING"])',
 		)
 		actual = api.get_metric_drilldown(goal.name, "actual")
 		self.assertEqual(actual["doctype"], GOAL)
@@ -94,7 +94,7 @@ class TestMetricDrilldown(GoalTestCase):
 			calculation_drilldown_rule="1",
 			target_source="Formula",
 			target_formula="2",
-			target_drilldown_formula='documents("Goal", names=[])',
+			target_drilldown_formula='documents("Dinext Goal", names=[])',
 		)
 		self.assertEqual(api.get_metric_drilldown(goal.name, "actual")["kind"], "message")
 		self.assertEqual(api.get_metric_drilldown(goal.name, "target")["kind"], "message")
@@ -141,7 +141,7 @@ class TestMetricDrilldown(GoalTestCase):
 			progress_method="Auto",
 			metric_source="Python Rule",
 			calculation_rule="1",
-			calculation_drilldown_rule='documents("Goal", {"status": "Draft"})',
+			calculation_drilldown_rule='documents("Dinext Goal", {"status": "Draft"})',
 		)
 		bare = make_goal(
 			"Bare",
@@ -195,7 +195,7 @@ class TestMetricDrilldown(GoalTestCase):
 		self.assertNotIn("filters", result)
 
 	def test_template_copies_drilldown_expressions(self):
-		rule = 'documents("Goal", names=["X"])'
+		rule = 'documents("Dinext Goal", names=["X"])'
 		formula = 'documents("Task", {"status": "Open"})'
 		frappe.get_doc(
 			{

@@ -53,21 +53,34 @@ fixtures = [
 ]
 
 has_permission = {
-	"Goal": "dinext_goals.goals.permissions.goal_has_permission",
+	"Dinext Goal": "dinext_goals.goals.permissions.goal_has_permission",
 	"Goal Log": "dinext_goals.goals.permissions.goal_log_has_permission",
 }
 
 permission_query_conditions = {
-	"Goal": "dinext_goals.goals.permissions.goal_query_conditions",
+	"Dinext Goal": "dinext_goals.goals.permissions.goal_query_conditions",
 	"Goal Log": "dinext_goals.goals.permissions.goal_log_query_conditions",
 }
 
-app_include_js = ["/assets/dinext_goals/js/goal_navbar.js"]
+app_include_js = ["/assets/dinext_goals/js/goal_navbar.js", "/assets/dinext_goals/js/appraisal_entry.js"]
 app_include_css = ["/assets/dinext_goals/css/goal_navbar.css"]
 
+# Old Dinext cards used GOAL-YYYY-#####. HRMS uses HR-GOAL-YYYY-####.
+website_redirects = [
+	{
+		"source": r"/app/goal/(GOAL-[0-9]{4}-[0-9]{5,})(\?.*)?",
+		"target": r"/app/dinext-goal/\1\2",
+		"redirect_http_status": 302,
+		"match_with_query_string": True,
+	}
+]
+
 doctype_js = {
+	"Goal": "public/js/hr_goal.js",
+	"Appraisal": "public/js/appraisal_goals.js",
+	"Appraisal Cycle": "public/js/appraisal_cycle_goals.js",
 	"Project": "public/js/project_goals.js",
-	"Goal": "public/js/goals_common.js",
+	"Dinext Goal": "public/js/goals_common.js",
 	"Goal Template": "public/js/goals_common.js",
 	"Goal Campaign": "public/js/goals_common.js",
 }
@@ -88,14 +101,17 @@ dinext_goals_metric_providers = {
 }
 
 workflow_approval_domain_handlers = {
-	"Goal": {
+	"Dinext Goal": {
 		"validate_vote": "dinext_goals.goals.approvers.validate_submission_vote",
+		"fingerprint_exclusions": "dinext_goals.integrations.hrms.fingerprint_exclusions",
 	},
 }
 
 workflow_approval_fingerprint_excluded_fields = [
 	{
-		"Goal": [
+		"Dinext Goal": [
+			"appraisal_sync_status",
+			"appraisal_sync_error",
 			"progress",
 			"current_value",
 			"achievement_percent",
@@ -118,3 +134,23 @@ workflow_approval_email_profile_providers = ["dinext_goals.workflow_settings.ema
 workflow_approval_preserve_fixture_transition_ids = ['Goal Approval']
 
 dinext_dashboard_providers = ["dinext_goals.dashboard.provide"]
+
+before_uninstall = "dinext_goals.integrations.hrms_setup.before_uninstall"
+after_sync = "dinext_goals.integrations.hrms_setup.setup"
+after_app_install = "dinext_goals.integrations.hrms_setup.after_app_install"
+extend_bootinfo = "dinext_goals.integrations.hrms.boot"
+
+override_doctype_class = {"Goal": "dinext_goals.integrations.hr_goal.ManagedGoal"}
+
+doctype_list_js = {"Goal": "public/js/hr_goal_list.js"}
+doctype_tree_js = {"Goal": "public/js/hr_goal_tree.js"}
+
+doc_events = {
+	"Goal": {
+		"before_insert": "dinext_goals.integrations.hrms.guard_insert",
+		"before_validate": "dinext_goals.integrations.hrms.guard_update",
+		"on_update": "dinext_goals.integrations.hrms.on_hr_update",
+		"on_trash": "dinext_goals.integrations.hrms.guard_insert",
+		"before_rename": "dinext_goals.integrations.hrms.guard_insert",
+	},
+}

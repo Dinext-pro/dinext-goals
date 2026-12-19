@@ -1,4 +1,4 @@
-frappe.listview_settings["Goal"] = {
+frappe.listview_settings["Dinext Goal"] = {
 	add_fields: ["status", "rag_status", "is_overdue"],
 	get_indicator(doc) {
 		const label = __(doc.status, null, "Goal");

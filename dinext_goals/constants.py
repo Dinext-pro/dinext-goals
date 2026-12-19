@@ -1,6 +1,6 @@
 MODULE = "Dinext Goals"
 
-GOAL = "Goal"
+GOAL = "Dinext Goal"
 GOAL_PARENT = "Goal Parent"
 GOAL_PARAMETER = "Goal Parameter"
 GOAL_LOG = "Goal Log"

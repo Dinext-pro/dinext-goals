@@ -8,10 +8,11 @@ from frappe.utils import flt, getdate
 from dinext_goals import parameters
 from dinext_goals.constants import GOAL_LOG, LOG_SOURCE_AUTO, LOG_SOURCE_MANUAL
 from dinext_goals.goals import approvers, hierarchy, lifecycle
+from dinext_goals.integrations import hrms
 from dinext_goals.progress import engine, sources
 
 
-class Goal(Document):
+class DinextGoal(Document):
 	def validate(self):
 		before = self.get_doc_before_save()
 		lifecycle.validate_owner_role(self)
@@ -23,10 +24,12 @@ class Goal(Document):
 		parameters.set_doc_projects(self, parameters.resolve_for_doc(self))
 		lifecycle.sync_status(self, before)
 		lifecycle.validate_draft_lock(self, before)
+		hrms.validate_target(self, before)
 		parameters.validate_locks(self, before)
 		sources.validate_source_config(self)
 		self.flags.manual_input_changed = self.manual_input_changed(before)
 		errors = engine.compute_in_memory(self)
+		self.flags.calculation_errors = errors
 		if errors:
 			frappe.msgprint(
 				"<br>".join(errors.values()), title=_("Progress was not recalculated"), indicator="orange"
@@ -76,6 +79,8 @@ class Goal(Document):
 				parameters.sync_goal_projects(descendants)
 			if parents_changed or owner_changed:
 				approvers.refresh_parent_approval_candidates(descendants)
+		if not include_descendants or self.flags.skip_related_recalculation:
+			hrms.publish(self, failed=bool(self.flags.calculation_errors))
 		if self.flags.skip_related_recalculation:
 			return
 		engine.recalculate_related(self, include_descendants=include_descendants)
@@ -91,5 +96,5 @@ class Goal(Document):
 
 	def after_delete(self):
 		for parent in self.flags.former_parents or []:
-			if frappe.db.exists("Goal", parent):
+			if frappe.db.exists("Dinext Goal", parent):
 				engine.recalculate(parent)
