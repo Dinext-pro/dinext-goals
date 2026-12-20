@@ -27,6 +27,18 @@ describe("Goal summaries in the portal", () => {
 		});
 		cy.get(personal).should("contain.text", "24 / 60 h").and("contain.text", "Primary");
 		cy.get(personal + " .dx-track i").should("be.visible");
+		// Reproduce an uncached Link title arriving after the initial map request.
+		cy.window().then((win) => {
+			const utils = win.frappe.utils;
+			const lookup = utils.get_link_title.bind(utils);
+			const fetchTitle = utils.fetch_link_title.bind(utils);
+			const primary = (type, name) => type === "Dinext Goal" && name === fixture.primary;
+			cy.stub(utils, "get_link_title").callsFake((...args) => primary(...args) ? null : lookup(...args));
+			cy.stub(utils, "fetch_link_title").callsFake(async (...args) => {
+				if (primary(...args)) await Cypress.Promise.delay(1500);
+				return fetchTitle(...args);
+			});
+		});
 		cy.intercept("**/api/method/dinext_goals.api.get_goal_map*").as("goalMap");
 		cy.get(personal + " .dx-goal-map").click();
 		cy.location("pathname").should("eq", "/app/goal-map");

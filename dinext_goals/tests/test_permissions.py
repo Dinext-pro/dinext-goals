@@ -4,6 +4,7 @@ import frappe
 
 from dinext_goals import api, cabinets
 from dinext_goals.constants import GOAL, GOAL_LOG
+from dinext_goals.tests.cabinet_support import team_services
 from dinext_goals.tests.utils import (
 	DIRECTOR,
 	FINANCE,
@@ -98,11 +99,13 @@ class TestGoalPermissions(GoalTestCase):
 		activate(visible.name)
 		activate(hidden.name)
 		members = {"report": frappe._dict(name="report", employee_name="Report", user_id=OUTSIDER)}
+		data, widgets = team_services()
 		with (
 			as_user(OWNER),
-			patch.object(cabinets.widgets, "actor", return_value=frappe._dict(name="lead")),
-			patch.object(cabinets.widgets, "team", return_value=members),
-			patch.object(cabinets.data, "employee_photos", return_value={}, create=True),
+			patch.object(cabinets, "_team_services", return_value=(data, widgets)),
+			patch.object(widgets, "actor", return_value=frappe._dict(name="lead")),
+			patch.object(widgets, "team", return_value=members),
+			patch.object(data, "employee_photos", return_value={}, create=True),
 		):
 			result = cabinets.team_goals("My Team", {"risks_only": 0, "show_map": 0, "show_list": 0})
 		self.assertEqual(result["total"], 1)

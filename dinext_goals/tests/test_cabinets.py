@@ -11,6 +11,7 @@ import frappe
 from dinext_goals import api, cabinets, dashboard
 from dinext_goals.constants import GOAL
 from dinext_goals.goals import selection
+from dinext_goals.tests.cabinet_support import team_services
 
 TODAY = "2026-06-11"
 
@@ -51,18 +52,20 @@ class TestGoalCabinets(TestCase):
 		self.records = mock(patch.object(frappe, "get_list", return_value=[]))
 		mock(patch.object(cabinets, "nowdate", return_value=TODAY))
 		mock(patch.object(api, "nowdate", return_value=TODAY))
-		mock(patch.object(cabinets.widgets, "actor", return_value=frappe._dict(name="manager")))
-		self.team = mock(patch.object(cabinets.widgets, "team"))
+		data, widgets = team_services()
+		mock(patch.object(cabinets, "_team_services", return_value=(data, widgets)))
+		mock(patch.object(widgets, "actor", return_value=frappe._dict(name="manager")))
+		self.team = mock(patch.object(widgets, "team"))
 		self.team.return_value = {
 			"A": frappe._dict(name="A", user_id="report", employee_name="Alex"),
 			"B": frappe._dict(name="B", user_id="indirect", employee_name="Bea"),
 			"C": frappe._dict(name="C", user_id=None),
 		}
 		self.photos = mock(
-			patch.object(cabinets.data, "employee_photos", create=True, return_value={"B": "/files/b.png"})
+			patch.object(data, "employee_photos", create=True, return_value={"B": "/files/b.png"})
 		)
-		mock(patch.object(cabinets.widgets, "list_link", return_value=None))
-		self.route = mock(patch.object(cabinets.HubAccess, "card_route", return_value="/app/goal-map"))
+		mock(patch.object(widgets, "list_link", return_value=None))
+		self.route = mock(patch.object(cabinets, "_map_route", return_value="/app/goal-map"))
 		mock(
 			patch.object(
 				selection.hierarchy,
@@ -72,6 +75,12 @@ class TestGoalCabinets(TestCase):
 		)
 
 	def test_dashboard_extends_current_cabinets_and_keeps_legacy_navigation(self):
+		if dashboard.registry is None:
+			self.assertEqual(dashboard.provide()["sources"]["Dinext"]["items"], dashboard.CARDS)
+			self.assertNotIn("patches", dashboard.provide())
+			registry = Mock(CABINET="My Cabinet", TEAM="My Team")
+			registry.field.side_effect = lambda name, *a, **kw: {"fieldname": name}
+			self.enterContext(patch.object(dashboard, "registry", registry))
 		with patch.object(dashboard.registry, "INSIGHTS_VERSION", 0, create=True):
 			old = dashboard.provide()
 		self.assertNotIn("patches", old)

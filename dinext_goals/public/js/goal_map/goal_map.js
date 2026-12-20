@@ -379,7 +379,9 @@ export class GoalMap {
 	get_filters() {
 		const values = { status: this.filters.status.get_value() || [], show_linked: this.show_linked ? 1 : 0 };
 		Object.entries(this.filters).forEach(([key, field]) => {
-			const value = field.get_value();
+			// Link.get_value() reads the input, which stays blank until its title is fetched.
+			// set_value() has already validated and stored the document name on the control.
+			const value = field.df?.fieldtype === "Link" ? field.value : field.get_value();
 			if (key !== "status" && (Array.isArray(value) ? value.length : value)) values[key] = value;
 		});
 		return values;

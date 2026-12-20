@@ -4,8 +4,6 @@ from collections import Counter
 from datetime import date
 
 import frappe
-from dinext_common.dinext_dashboard.providers.access import HubAccess
-from dinext_common.portal.cabinets import data, widgets
 from frappe.utils import cint, flt, getdate, nowdate
 
 from dinext_goals.constants import GOAL, RAG_GREEN, RAG_RED, RAG_YELLOW
@@ -15,13 +13,25 @@ from dinext_goals.progress import planning
 RISK_ORDER = (RAG_RED, RAG_YELLOW, RAG_GREEN, None)
 
 
+def _map_route():
+	from dinext_common.dinext_dashboard.providers.access import HubAccess
+
+	return HubAccess().card_route("Page", "goal-map")
+
+
+def _team_services():
+	from dinext_common.portal.cabinets import data, widgets
+
+	return data, widgets
+
+
 def _display(workspace, options):
 	return {
 		"workspace": workspace,
 		"show_chart": bool(cint(options.get("show_chart", 1))),
 		"show_details": bool(cint(options.get("show_details", 1))),
 		"show_list": bool(cint(options.get("show_list", 1))),
-		"show_map": bool(cint(options.get("show_map", 1)) and HubAccess().card_route("Page", "goal-map")),
+		"show_map": bool(cint(options.get("show_map", 1)) and _map_route()),
 	}
 
 
@@ -82,6 +92,7 @@ def _rank(row):
 def team_goals(workspace, options):
 	if not frappe.has_permission(GOAL, "read"):
 		return None
+	data, widgets = _team_services()
 	members = widgets.team(widgets.actor())
 	owners = {employee.user_id: employee for employee in members.values() if employee.user_id}
 	if not owners:
