@@ -1,7 +1,10 @@
+from unittest.mock import patch
+
 import frappe
 
-from dinext_goals import api
+from dinext_goals import api, cabinets
 from dinext_goals.constants import GOAL, GOAL_LOG
+from dinext_goals.tests.cabinet_support import team_services
 from dinext_goals.tests.utils import (
 	DIRECTOR,
 	FINANCE,
@@ -11,6 +14,7 @@ from dinext_goals.tests.utils import (
 	OWNER_B,
 	PLAIN,
 	GoalTestCase,
+	activate,
 	as_user,
 	make_goal,
 	make_group,
@@ -82,8 +86,30 @@ class TestGoalPermissions(GoalTestCase):
 		self.assertFalse(can(OWNER_B, "read", GOAL, descendant.name))
 		with as_user(OWNER_B):
 			names = set(frappe.get_list(GOAL, pluck="name", limit_page_length=0))
+			self.assertEqual(api.get_children(created.name), [])
+			tree = api.get_goal_map(root=created.name, status="")["trees"][0]
+			self.assertEqual(tree["children"], [])
 		self.assertIn(created.name, names)
 		self.assertNotIn(descendant.name, names)
+
+	def test_team_summary_respects_goal_row_permissions_within_the_same_employee(self):
+		parent = make_group("Parent", owner=OWNER)
+		visible = make_goal("Visible goal", owner=OUTSIDER, parents=[parent.name])
+		hidden = make_goal("Hidden goal", owner=OUTSIDER)
+		activate(visible.name)
+		activate(hidden.name)
+		members = {"report": frappe._dict(name="report", employee_name="Report", user_id=OUTSIDER)}
+		data, widgets = team_services()
+		with (
+			as_user(OWNER),
+			patch.object(cabinets, "_team_services", return_value=(data, widgets)),
+			patch.object(widgets, "actor", return_value=frappe._dict(name="lead")),
+			patch.object(widgets, "team", return_value=members),
+			patch.object(data, "employee_photos", return_value={}, create=True),
+		):
+			result = cabinets.team_goals("My Team", {"risks_only": 0, "show_map": 0, "show_list": 0})
+		self.assertEqual(result["total"], 1)
+		self.assertEqual([row["name"] for row in result["items"]], [visible.name])
 
 	def test_owner_creator_and_manager_edit(self):
 		self.assertTrue(can(OWNER, "write", GOAL, self.child.name))
