@@ -48,6 +48,14 @@ After updating the app code on an existing installation, run `bench --site site.
 
 Open the **Goals** workspace. Create a **Dinext Goal** with an owner, dates and a target. Choose how the actual value is tracked, submit the goal for approval and follow its progress on the **Goal Map**.
 
+### Review goals in the portal
+
+In **My Cabinet**, open **Primary Goal** to see your progress against today’s plan and the time left. For a numeric goal, the card also shows the actual and target values with their unit. The card and the Desk toolbar select the same active goal covering today, starting with the highest level in your hierarchy. The card still works when the toolbar indicator is off. Select the goal title to open the record, **Goal Map** to see its active tree or **Other active goals** to open the rest of your active goals.
+
+In **My Team**, **Team Goals** counts all active goals you can read for your direct and indirect reports. Select a status to open the matching list. The detail list puts overdue goals and the largest deviations first. Its row limit does not affect the counts.
+
+With a version of Dinext Common that supports cabinet insights, use the Dashboard editor to filter either widget by goal type and choose whether to show progress bars, details and links. For the team, you can also set a due date range, the number of rows and whether to show only deviations.
+
 ### Include a goal in an HRMS appraisal
 
 1. In HRMS, add the employee to an open **Appraisal Cycle** with an appraisal template and the intended **KRA** (Key Result Area). The Dinext goal owner must be linked to exactly one active employee in the same company, and the goal dates must fall within the cycle.
@@ -87,6 +95,7 @@ Use the platform documentation for working with Dinext. [Dinext documentation](h
 | --- | --- |
 | `dinext_goals/dinext_goals/` | DocTypes, reports, dashboards, workspace and Goal Map |
 | `dinext_goals/goals/`, `dinext_goals/progress/`, `dinext_goals/providers/` | Goal access and lifecycle, calculations and data sources |
+| `dinext_goals/dashboard.py`, `dinext_goals/cabinets.py` | Dashboard registration and personal and team goal summaries |
 | `dinext_goals/integrations/`, `dinext_goals/patches/` | HRMS and project integration, data migrations |
 | `dinext_goals/public/`, `dinext_goals/translations/` | Desk assets and translations |
 | `dinext_goals/fixtures/`, `dinext_goals/setup/` | Starter records and site setup |

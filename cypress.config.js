@@ -39,6 +39,17 @@ function benchExecute(site, method, env = {}) {
 	});
 }
 
+function cabinetFixture(site, method, args = []) {
+	const output = execFileSync("bench", [
+		"--site", site, "execute", `dinext_goals.tests.cabinet_ui.${method}`, "--args", JSON.stringify(args),
+	], {
+		cwd: benchRoot(),
+		env: { ...process.env, DEV_SERVER: "1" },
+		encoding: "utf8",
+	});
+	return JSON.parse(output.trim().split("\n").at(-1));
+}
+
 module.exports = {
 	defaultCommandTimeout: 60000,
 	pageLoadTimeout: 120000,
@@ -53,6 +64,12 @@ module.exports = {
 	e2e: {
 		setupNodeEvents(on, config) {
 			const site = config.env.site || new URL(config.baseUrl).hostname;
+			on("task", {
+				goalCabinetSeed: () => cabinetFixture(site, "seed"),
+				goalCabinetCleanup: (key) => cabinetFixture(site, "cleanup", [key]),
+			});
+			// A standalone cabinet run uses only its own disposable accounts.
+			if (config.env.goalCabinets) return config;
 			// Users get a fresh password per run; it is never stored in the repository.
 			const password = `${crypto.randomBytes(18).toString("base64url")}-Aa1`;
 			const env = {};
