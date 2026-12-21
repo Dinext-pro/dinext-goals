@@ -22,10 +22,10 @@ function subject(parent, goal) {
 	}, "btn-reset text-left text-wrap text-break font-weight-bold dx-goal-subject");
 }
 
-function tree(parent, goal) {
+function tree(parent, owner) {
 	link(parent, {
 		parts: ["goal-map"],
-		filters: { root: goal.name, status: ["Active"] },
+		filters: { goal_owner: [owner], from_goal_widget: true },
 		label: __("Goal Map"),
 	}, "btn btn-link btn-xs dx-goal-map");
 }
@@ -72,7 +72,7 @@ register("primary_goal", (parent, data) => {
 	const label = goal ? __("Other active goals") : __("Active Goals");
 	list(links, data.show_list && data.other_count, label + " · " + number(data.other_count),
 		data.filters, "small dx-goal-list");
-	if (data.show_map && goal) tree(links, goal);
+	if (data.show_map && data.goal_owner) tree(links, data.goal_owner);
 });
 
 register("team_goal_risks", (parent, data) => {
@@ -91,7 +91,7 @@ register("team_goal_risks", (parent, data) => {
 		const body = el(row, "div", "", "flex-grow-1 text-break");
 		const heading = el(body, "div", "", "dx-line");
 		subject(heading, goal);
-		if (data.show_map) tree(heading, goal);
+		if (data.show_map && goal.goal_owner) tree(heading, goal.goal_owner);
 		const info = el(body, "div", "", "dx-meta");
 		el(info, "span", goal.employee + " · ");
 		el(info, "span", goal.overdue ? __("Overdue", null, "Dinext Goal") : status(goal.rag_status), tone(goal.rag_status));
