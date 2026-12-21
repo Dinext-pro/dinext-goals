@@ -55,7 +55,13 @@ def primary_goal(workspace, options):
 		return None
 	today = getdate(nowdate())
 	row, count, filters = selection.personal_goals(today, options.get("goal_type"))
-	result = {**_display(workspace, options), "other_count": count, "filters": filters, "goal": None}
+	result = {
+		**_display(workspace, options),
+		"goal_owner": frappe.session.user,
+		"other_count": count,
+		"filters": filters,
+		"goal": None,
+	}
 	if row:
 		goal = _progress(row, today)
 		goal["days_left"] = (getdate(row.exp_end_date) - today).days if row.exp_end_date else None
@@ -142,6 +148,7 @@ def team_goals(workspace, options):
 		result["items"].append(
 			{
 				**_progress(row, today),
+				"goal_owner": row.goal_owner,
 				"employee": employee.employee_name or employee.name,
 				"photo": photos.get(employee.name),
 				"overdue": bool(row.is_overdue),

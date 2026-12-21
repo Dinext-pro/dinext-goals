@@ -322,13 +322,15 @@ def get_goal_map(
 		seeds = [root]
 	else:
 		filters: list = []
-		if statuses:
-			filters.append(["status", "in", statuses])
-		elif not cint(include_cancelled):
-			filters.append(["status", "!=", STATUS_CANCELLED])
+		owners = _as_list(goal_owner)
+		if not owners:
+			if statuses:
+				filters.append(["status", "in", statuses])
+			elif not cint(include_cancelled):
+				filters.append(["status", "!=", STATUS_CANCELLED])
 		if types := _as_list(goal_type):
 			filters.append(["goal_type", "in", types])
-		if owners := _as_list(goal_owner):
+		if owners:
 			filters.append(["goal_owner", "in", owners])
 		if company:
 			filters.append(["company", "=", company])
@@ -344,7 +346,7 @@ def get_goal_map(
 					fields=["name", "status", "exp_start_date", "exp_end_date"],
 					order_by="exp_start_date desc, subject asc",
 				)
-				if _matches(row, statuses, period, include_cancelled)
+				if owners or _matches(row, statuses, period, include_cancelled)
 			)
 		)
 		candidate_set = set(candidates)

@@ -4,11 +4,11 @@ import re
 
 import frappe
 from dinext_common.tests import portal_cabinet_ui
-from frappe.utils import add_days, nowdate
+from frappe.utils import add_days, add_months, getdate, nowdate
 
 from dinext_goals.constants import GOAL, ROLE_MANAGER, ROLE_OWNER
 from dinext_goals.progress import engine
-from dinext_goals.tests.utils import activate, make_goal
+from dinext_goals.tests.utils import activate, make_goal, make_group
 
 
 def seed():
@@ -43,6 +43,20 @@ def seed():
 		fixture["primary"] = add("Primary", amount=24, weight=10)
 		for index in range(6):
 			add(str(index))
+		group = make_group(f"Cabinet goals {key} Group", owner=employee, company=company)
+		middle = make_group(
+			f"Cabinet goals {key} Subgroup", owner=employee, company=company, parents=[group.name]
+		)
+		day = getdate(add_months(nowdate(), -2))
+		leaf = make_goal(
+			f"Cabinet goals {key} Leaf",
+			owner=employee,
+			company=company,
+			parents=[middle.name],
+			exp_start_date=day,
+			exp_end_date=day,
+		)
+		fixture.update(group=group.name, middle=middle.name, leaf=leaf.name, period=day.strftime("%Y-%m"))
 		frappe.db.commit()
 		return fixture
 	except Exception:

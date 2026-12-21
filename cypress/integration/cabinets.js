@@ -16,7 +16,9 @@ describe("Goal summaries in the portal", () => {
 		if (fixture) cy.task("goalCabinetCleanup", fixture.key, { timeout: 180000 });
 	});
 
-	it("opens the active goal tree and prioritizes an older overdue goal in the manager's team", () => {
+	const goalMap = (win) => win.document.querySelector('[data-page-route="goal-map"]').goal_map;
+
+	it("opens the employee's branches from both widgets and keeps map filters", () => {
 		cy.login(fixture.employee, fixture.password);
 		cy.openDesk("/app/my-cabinet");
 		dashboard("My Cabinet", "cabinet-goal").then((data) => {
@@ -27,30 +29,22 @@ describe("Goal summaries in the portal", () => {
 		});
 		cy.get(personal).should("contain.text", "24 / 60 h").and("contain.text", "Primary");
 		cy.get(personal + " .dx-track i").should("be.visible");
-		// Reproduce an uncached Link title arriving after the initial map request.
-		cy.window().then((win) => {
-			const utils = win.frappe.utils;
-			const lookup = utils.get_link_title.bind(utils);
-			const fetchTitle = utils.fetch_link_title.bind(utils);
-			const primary = (type, name) => type === "Dinext Goal" && name === fixture.primary;
-			cy.stub(utils, "get_link_title").callsFake((...args) => primary(...args) ? null : lookup(...args));
-			cy.stub(utils, "fetch_link_title").callsFake(async (...args) => {
-				if (primary(...args)) await Cypress.Promise.delay(1500);
-				return fetchTitle(...args);
-			});
-		});
 		cy.intercept("**/api/method/dinext_goals.api.get_goal_map*").as("goalMap");
 		cy.get(personal + " .dx-goal-map").click();
 		cy.location("pathname").should("eq", "/app/goal-map");
 		cy.wait("@goalMap").then(({ request, response }) => {
 			const filters = new URLSearchParams(request.body);
-			expect(filters.get("root"), "Goal map root in " + request.body).to.equal(fixture.primary);
-			expect(response.body.message.trees.map((node) => node.name)).to.deep.equal([fixture.primary]);
+			expect(filters.get("root")).to.be.null;
+			expect(JSON.parse(filters.get("goal_owner"))).to.deep.equal([fixture.employee]);
+			const trees = response.body.message.trees;
+			expect(trees.map((node) => node.name)).to.include(fixture.primary);
+			const group = trees.find((node) => node.name === fixture.group);
+			expect(group.children[0].name).to.equal(fixture.middle);
+			expect(group.children[0].children[0].name).to.equal(fixture.leaf);
 		});
 		cy.get(".dinext-goal-map-chart canvas").should("exist");
 		cy.window().should((win) => {
-			const map = win.document.querySelector('[data-page-route="goal-map"]').goal_map;
-			expect(map.trees.map((node) => node.name)).to.deep.equal([fixture.primary]);
+			expect(goalMap(win).trees.map((node) => node.name)).to.include(fixture.group);
 		});
 
 		cy.login(fixture.lead, fixture.password);
@@ -61,6 +55,29 @@ describe("Goal summaries in the portal", () => {
 		});
 		cy.get(team + " .dx-team-goal").should("contain.text", "Overdue").and("contain.text", "Просрочена");
 		cy.get(team + " .dx-team-goal .avatar").should("be.visible");
+		cy.get(team + " .dx-goal-map").click();
+		cy.location("pathname").should("eq", "/app/goal-map");
+		cy.window().should((win) => {
+			expect(goalMap(win).trees.map((node) => node.name)).to.include(fixture.group);
+		});
+		cy.window().then(async (win) => {
+			const { filters } = goalMap(win);
+			await filters.status.set_value(["Draft"]);
+			filters.status.df.change();
+			await filters.period_from.set_value(fixture.period);
+			await filters.period_to.set_value(fixture.period);
+		});
+		cy.window().then((win) => win.frappe.set_route("my-team"));
+		cy.location("pathname").should("eq", "/app/my-team");
+		cy.get(team + " .dx-goal-map").click();
+		cy.window().should((win) => {
+			const map = goalMap(win);
+			expect(map.get_filters()).to.include({ period_from: fixture.period, period_to: fixture.period });
+			expect(map.get_filters().status).to.deep.equal(["Draft"]);
+			expect(map.get_filters().goal_owner).to.deep.equal([fixture.employee]);
+			expect(map.trees.map((node) => node.name)).not.to.include(fixture.primary);
+		});
+		cy.openDesk("/app/my-team");
 		cy.get(team + " .dx-goal-status.dx-negative").click();
 		cy.location("pathname").should("include", "/app/dinext-goal");
 		cy.window().should((win) => {

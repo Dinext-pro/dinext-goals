@@ -213,7 +213,10 @@ export class GoalMap {
 				label: __("Status"),
 				fieldtype: "MultiSelectList",
 				get_data: () => STATUSES.map((status) => ({ label: __(status), value: status, description: "" })),
-				change: reload,
+				change: () => {
+					if (!this.applying_filters) this.statusSelected = true;
+					reload();
+				},
 			}),
 			period_from: period("period_from", __("Period From"), "period_to", true),
 			period_to: period("period_to", __("Period To"), "period_from", false),
@@ -249,6 +252,7 @@ export class GoalMap {
 		this.page.set_primary_action(__("Refresh"), reload, "refresh");
 		this.filters.status.set_options();
 		this.filters.status.set_value(["Active"]);
+		this.statusSelected = false;
 	}
 
 	make_body() {
@@ -364,8 +368,13 @@ export class GoalMap {
 		// A Link validates asynchronously. Avoid requesting all roots while the selected one resolves.
 		this.applying_filters = true;
 		clearTimeout(this.load_timer);
-		const options = frappe.route_options || {};
+		const options = { ...frappe.route_options };
 		frappe.route_options = null;
+		if (options.from_goal_widget) {
+			Object.assign(options, { root: "", goal_type: [], company: "", project: "" });
+			if (!this.statusSelected) options.status = [];
+			this.collapsed.clear();
+		}
 		try {
 			await Promise.all(Object.entries(options)
 				.filter(([key]) => this.filters[key])
