@@ -1,5 +1,7 @@
 """Navigation and cabinet widgets contributed to Dinext Dashboard."""
 
+import json
+
 from frappe import _
 
 try:
@@ -72,7 +74,24 @@ def provide():
 			"action": "update",
 			"page": registry.TEAM,
 			"id": "team-goals",
-			"values": {"kind": "team_goal_risks", "title": team, "x": 6, "y": 4, "w": 6, "h": 10},
+			"values": {
+				"kind": "team_goal_risks",
+				"title": team,
+				"x": 6,
+				"y": 4,
+				"w": 6,
+				"h": 10,
+				"options": json.dumps(
+					{
+						"items": 5,
+						"risks_only": 0,
+						"show_chart": 1,
+						"show_details": 1,
+						"show_map": 1,
+						"show_list": 1,
+					}
+				),
+			},
 		},
 	]
 	return provider

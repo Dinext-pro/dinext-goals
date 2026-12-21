@@ -2,6 +2,7 @@
 
 from contextlib import ExitStack
 from datetime import date
+from json import loads
 from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import Mock, patch
@@ -95,6 +96,12 @@ class TestGoalCabinets(TestCase):
 		self.assertEqual(
 			[(op["page"], op["action"], op["id"]) for op in provider["patches"]],
 			[("My Cabinet", "add", "cabinet-goal"), ("My Team", "update", "team-goals")],
+		)
+		primary, team = (op["values"] for op in provider["patches"])
+		self.assertNotIn("options", primary)
+		self.assertEqual(
+			loads(team["options"]),
+			{"items": 5, "risks_only": 0, "show_chart": 1, "show_details": 1, "show_map": 1, "show_list": 1},
 		)
 		for spec in provider["types"].values():
 			self.assertIn("show_chart", [field["fieldname"] for field in spec["fields"]])
