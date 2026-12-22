@@ -28,12 +28,50 @@ jobs:
           test "$GITHUB_REF" = "refs/tags/$GITHUB_REF_NAME"
   validation:
     name: Validation
-    uses: Dinext-pro/dinext-common/.github/workflows/dinext-reusable.yml@ebf810420404d802ecd1d11bf5f331dd70ebe492
+    needs: prepared-environment
+    if: ${{ !cancelled() }}
+    permissions:
+      contents: read
+      packages: read
+    uses: Dinext-pro/dinext-common/.github/workflows/dinext-reusable.yml@5afc3d2a6ee7d7a41c846940144ec7afd3c928d1
     with:
       support_ref: ebf810420404d802ecd1d11bf5f331dd70ebe492
       mode: frappe-app
       frontend_tests: false
+      app_unit_image: ${{ needs.prepared-environment.outputs.unit }}
+  prepared-environment:
+    name: Select verified Goals Bench images
+    if: >-
+      github.event_name == 'pull_request' && github.base_ref == 'develop' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (vars.DINEXT_GOALS_CI_ENABLED == 'true' || format('{0}', github.event.pull_request.number) == vars.DINEXT_GOALS_CI_PILOT_PR)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      unit: ${{ steps.images.outputs.unit }}
+      integrated: ${{ steps.images.outputs.integrated }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify the recipe and both image digests
+        id: images
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DINEXT_GOALS_CI_IMAGES: ${{ vars.DINEXT_GOALS_CI_IMAGES }}
+        run: |
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin || true
+          python3 .github/ci/goals_bench.py resolve . >> "$GITHUB_OUTPUT"
   acceptance:
     name: Acceptance
-    if: github.event_name == 'pull_request' && (github.base_ref == 'develop')
+    needs: prepared-environment
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && github.base_ref == 'develop' }}
+    permissions:
+      contents: read
+      packages: read
     uses: ./.github/workflows/dinext-acceptance.yml
+    with:
+      integrated_image: ${{ needs.prepared-environment.outputs.integrated }}
