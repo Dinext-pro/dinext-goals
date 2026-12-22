@@ -1,0 +1,105 @@
+name: Prepare Goals CI images
+
+on:
+  push:
+    branches: [feature/goals-ci-image-bootstrap]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: goals-ci-images-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  prepare:
+    name: Build and restore the Goals ${{ matrix.profile }} Bench
+    if: github.repository == 'Dinext-pro/dinext-goals' && github.ref == 'refs/heads/feature/goals-ci-image-bootstrap' && github.actor_id == '132717451'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [unit, integrated]
+    services:
+      mariadb:
+        image: mariadb:10.6
+        env:
+          MYSQL_ROOT_PASSWORD: ci
+          MYSQL_ROOT_HOST: '%'
+        ports: ['3306:3306']
+        options: --health-cmd="mysqladmin ping -h localhost -pci" --health-interval=10s --health-timeout=5s --health-retries=12
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+    env:
+      PROFILE: ${{ matrix.profile }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Resolve the pinned Bench support
+        id: pins
+        run: python3 .github/ci/goals_bench.py pins . "$PROFILE" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: Dinext-pro/dinext-common
+          ref: ${{ steps.pins.outputs.shared }}
+          path: shared-ci
+          persist-credentials: false
+          sparse-checkout: .github/ci
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: Dinext-pro/dinext-common
+          ref: ${{ steps.pins.outputs.legacy }}
+          path: legacy-ci
+          persist-credentials: false
+          sparse-checkout: .github/ci
+      - name: Validate the prepared dependency layer
+        run: |
+          set -euo pipefail
+          image="ghcr.io/dinext-pro/dinext-goals-ci-bench:${PROFILE}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          key=$(python3 .github/ci/goals_bench.py key .)
+          docker build --build-arg PYTHON_VERSION=3.11 --build-arg NODE_VERSION=20 \
+            --file shared-ci/.github/ci/common-bench.Dockerfile --tag goals-ci-toolchain shared-ci/.github/ci
+          container=$(docker create --network host -e GITHUB_SHA --volume "$GITHUB_WORKSPACE:/source:ro" \
+            --volume "$GITHUB_WORKSPACE/shared-ci/.github/ci:/inputs/shared:ro" \
+            --volume "$GITHUB_WORKSPACE/legacy-ci/.github/ci:/inputs/legacy:ro" \
+            goals-ci-toolchain python /source/.github/ci/goals_bench.py prepare /source "$PROFILE")
+          trap 'docker rm "$container" >/dev/null' EXIT
+          docker start --attach "$container"
+          test "$(docker inspect --format '{{.State.ExitCode}}' "$container")" = 0
+          docker commit --change 'LABEL org.opencontainers.image.source=https://github.com/Dinext-pro/dinext-goals' \
+            --change "LABEL org.dinext.ci.key=$key org.dinext.ci.profile=$PROFILE" \
+            --change 'CMD ["python", "/source/.github/ci/goals_bench.py", "run", "/source", "unit", "/reports"]' \
+            "$container" "$image"
+          docker run --rm --network host -e GITHUB_SHA --volume "$GITHUB_WORKSPACE:/source:ro" \
+            "$image" python /source/.github/ci/goals_bench.py restore /source "$PROFILE"
+          {
+            echo "GOALS_IMAGE=$image"
+            echo "GOALS_KEY=$key"
+          } >> "$GITHUB_ENV"
+      - name: Publish the verified image by digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$GOALS_IMAGE"
+          reference=$(docker image inspect "$GOALS_IMAGE" --format '{{range .RepoDigests}}{{println .}}{{end}}' \
+            | grep -E '^ghcr\.io/dinext-pro/dinext-goals-ci-bench@sha256:[a-f0-9]{64}$')
+          python3 - "$GOALS_KEY" "$PROFILE" "$reference" > "$RUNNER_TEMP/goals-image.json" <<'PYTHON'
+          import json
+          import sys
+
+          print(json.dumps({"key": sys.argv[1], "profile": sys.argv[2], "image": sys.argv[3]}))
+          PYTHON
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: goals-image-${{ matrix.profile }}
+          path: ${{ runner.temp }}/goals-image.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 14
