@@ -12,10 +12,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  cypress:
-    name: Cypress acceptance
+  goals:
+    name: Goals ${{ matrix.profile }}
     runs-on: ubuntu-24.04
     timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [hrms-and-browser, minimal-approvals]
     services:
       mariadb:
         image: mariadb:10.6
@@ -40,6 +44,15 @@ jobs:
           path: ci-support
           persist-credentials: false
           sparse-checkout: .github/ci
+      - name: Check out the shared source preparation
+        if: matrix.profile == 'minimal-approvals'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: Dinext-pro/dinext-common
+          ref: 6bfac99263af1a2c8ebcd4c37f179bd49ea58fdc
+          path: ci-bench
+          persist-credentials: false
+          sparse-checkout: .github/ci
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: '3.11'
@@ -54,9 +67,11 @@ jobs:
             xvfb libgtk-3-0 libnss3 libnspr4 libasound2t64 libgbm1
           python -m pip install frappe-bench==5.31.0
           npm install --global yarn@1.22.22
-          npm install --prefix "$RUNNER_TEMP/cypress-tools" cypress@13.17.0 --no-audit --no-fund
           sudo install -d -o "$(id -un)" -g "$(id -gn)" /home/frappe
           ln -s "$RUNNER_TEMP/dinext-test-bench" /home/frappe/frappe-bench
+      - name: Install Cypress
+        if: matrix.profile == 'hrms-and-browser'
+        run: npm install --prefix "$RUNNER_TEMP/cypress-tools" cypress@13.17.0 --no-audit --no-fund
       - name: Use the integrated Workflow dependencies
         run: |
           python - <<'PYTHON'
@@ -77,6 +92,7 @@ jobs:
           catalog_path.write_text(json.dumps(catalog))
           PYTHON
       - name: Build disposable bench and run server tests
+        if: matrix.profile == 'hrms-and-browser'
         env:
           CI: 'true'
           DINEXT_DEPLOY_ENABLED: 'false'
@@ -85,6 +101,7 @@ jobs:
           DINEXT_WIKI_PUBLISH_ENABLED: '0'
         run: python ci-support/.github/ci/bench_tests.py "$GITHUB_WORKSPACE"
       - name: Verify HRMS integration tests ran successfully
+        if: matrix.profile == 'hrms-and-browser'
         run: |
           python - "$RUNNER_TEMP/dinext_goals-unit.xml" <<'PYTHON'
           import sys
@@ -101,7 +118,10 @@ jobs:
           assert expected.issubset(case.get("name") for case in cases), "HRMS tests are missing"
           assert all(case.find(tag) is None for case in cases for tag in ("error", "failure", "skipped"))
           PYTHON
+          mkdir -p "$RUNNER_TEMP/goals-navigation"
+          cp "$RUNNER_TEMP/dinext_goals-unit.xml" "$RUNNER_TEMP/goals-navigation/hrms-server.xml"
       - name: Verify appraisal fingerprints with current Dinext Common
+        if: matrix.profile == 'hrms-and-browser'
         run: |
           set -euo pipefail
           output="$RUNNER_TEMP/goals-navigation"
@@ -116,7 +136,27 @@ jobs:
           assert len(cases) == 1
           assert all(cases[0].find(tag) is None for tag in ("error", "failure", "skipped"))
           PYTHON
+      - name: Prepare the pinned Bench sources for minimal approvals
+        if: matrix.profile == 'minimal-approvals'
+        env:
+          PYTHONPATH: ci-bench/.github/ci
+        run: |
+          python - <<'PYTHON'
+          import json
+          import os
+          from pathlib import Path
+
+          from bench_tests import Bench, dependency_order
+
+          source = Path(os.environ["GITHUB_WORKSPACE"])
+          work = Path(os.environ["RUNNER_TEMP"])
+          config = json.loads((source / ".github/dinext-ci.json").read_text())
+          catalog = json.loads((source / "ci-support/.github/ci/public-apps.json").read_text())
+          bench = Bench(work / "dinext-test-bench", work / "dinext-ci-inputs")
+          bench.prepare_sources(source, config["app"], catalog, dependency_order(catalog, config))
+          PYTHON
       - name: Test Goals approvals on a fresh site with required apps
+        if: matrix.profile == 'minimal-approvals'
         run: |
           set -euo pipefail
           output="$RUNNER_TEMP/goals-navigation"
@@ -149,6 +189,7 @@ jobs:
           assert all(case.find(tag) is None for case in cases for tag in ("error", "failure", "skipped"))
           PYTHON
       - name: Check the Goals sidebar and Hub card
+        if: matrix.profile == 'hrms-and-browser'
         env:
           DEV_SERVER: '1'
           CYPRESS_adminPassword: ci-admin
@@ -190,7 +231,38 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
+          name: goals-evidence-${{ matrix.profile }}
+          path: ${{ runner.temp }}/goals-navigation/
+          if-no-files-found: error
+          retention-days: 14
+          overwrite: true
+
+  cypress:
+    name: Cypress acceptance
+    needs: goals
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require both Goals acceptance profiles
+        env:
+          RESULT: ${{ needs.goals.result }}
+        run: test "$RESULT" = success
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: goals-evidence-*
+          path: ${{ runner.temp }}/goals-navigation
+          merge-multiple: true
+      - name: Require all Goals acceptance reports
+        working-directory: ${{ runner.temp }}/goals-navigation
+        run: |
+          for report in hrms-server.xml appraisal-fingerprint.xml goals-workflow.xml minimal-apps.json cypress.xml cypress-hrms.xml; do
+            test -s "$report" || { echo "Missing Goals report $report"; exit 1; }
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
           name: goals-navigation-acceptance
           path: ${{ runner.temp }}/goals-navigation/
           if-no-files-found: error
           retention-days: 14
+          overwrite: true
