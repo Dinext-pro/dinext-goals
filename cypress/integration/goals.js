@@ -6,7 +6,7 @@ const seed = () => Cypress.env("goals");
 
 const signIn = (email, path) => {
 	cy.login(email);
-	cy.openDesk(path || "/app/goal");
+	cy.openDesk(path || "/app/dinext-goal");
 };
 
 const openForm = (doctype, name) => {
@@ -178,7 +178,7 @@ context("goal analytics", () => {
 
 	it("Goal owner cannot open a goal outside their tree", () => {
 		signIn(OWNER);
-		cy.visit(`/app/goal/${encodeURIComponent(seed().root)}`, { failOnStatusCode: false });
+		cy.visit(`/app/dinext-goal/${encodeURIComponent(seed().root)}`, { failOnStatusCode: false });
 		cy.get(".modal:visible").should(($modal) => {
 			const denied = /Нет разрешения|не имеет доступа|Not permitted|no permission/i.test($modal.text());
 			expect(denied, "permission error dialog").to.eq(true);
@@ -230,7 +230,7 @@ context("goal analytics", () => {
 		openForm("goal", seed().history);
 		cy.get(".dinext-goal-params")
 			.contains("tr", "cost_center")
-			.find(`a[href="/app/goal/${seed().middle}"]`)
+			.find(`a[href="/app/dinext-goal/${seed().middle}"]`)
 			.should("contain", seed().middle_subject);
 	});
 
@@ -249,7 +249,7 @@ context("goal analytics", () => {
 		cy.window().its("cur_frm.doc.goal_template").should("eq", seed().template);
 		cy.window().then((win) => {
 			const doc = win.cur_frm.doc;
-			expect(doc.doctype).to.eq("Goal");
+			expect(doc.doctype).to.eq("Dinext Goal");
 			expect(doc.is_group).to.eq(1);
 			const projects = (doc.parameters || []).find((row) => row.code === "projects");
 			expect(projects, "projects parameter").to.exist;
@@ -444,14 +444,14 @@ context("goal analytics", () => {
 		signIn(MANAGER);
 		openForm("project", seed().project);
 		cy.call("frappe.client.get_list", {
-			doctype: "Goal",
+			doctype: "Dinext Goal",
 			filters: [["Goal Project", "project", "=", seed().project]],
 			fields: ["name"],
 			limit_page_length: 0,
 		}).then((res) => Cypress.env("projectGoals", String(new Set(res.body.message.map((row) => row.name)).size)));
 		cy.contains(".form-dashboard .form-link-title", "Цели")
 			.parent()
-			.find(".document-link[data-doctype='Goal'] .count")
+			.find(".document-link[data-doctype='Dinext Goal'] .count")
 			.should(($count) => expect($count.text()).to.eq(Cypress.env("projectGoals")));
 		closeDialogs();
 		formButton("Карта целей").click({ force: true });
@@ -461,12 +461,12 @@ context("goal analytics", () => {
 			expect(mapItems(win, "goal").map((card) => card.goal)).to.include(seed().root);
 		});
 		openForm("project", seed().project);
-		cy.get(".form-dashboard .document-link[data-doctype='Goal'] .count").should(($count) =>
+		cy.get(".form-dashboard .document-link[data-doctype='Dinext Goal'] .count").should(($count) =>
 			expect($count.text()).to.eq(Cypress.env("projectGoals"))
 		);
 		closeDialogs();
-		cy.get(".form-dashboard .document-link[data-doctype='Goal'] .badge-link").click({ force: true });
-		cy.window().its("cur_list.doctype").should("eq", "Goal");
+		cy.get(".form-dashboard .document-link[data-doctype='Dinext Goal'] .badge-link").click({ force: true });
+		cy.window().its("cur_list.doctype").should("eq", "Dinext Goal");
 		cy.window().should((win) => {
 			const filters = win.cur_list.filter_area.get().map((filter) => [filter[1], filter[3]]);
 			expect(filters).to.deep.include(["project", seed().project]);
@@ -507,7 +507,7 @@ context("goal analytics", () => {
 		cy.get("[data-kpi='actual']").should("have.attr", "data-drill", "1");
 		cy.get("[data-kpi='achievement']").should("not.have.attr", "data-drill");
 		cy.get("[data-kpi='achievement']").dblclick();
-		cy.location("pathname").should("include", "/app/goal/");
+		cy.location("pathname").should("include", "/app/dinext-goal/");
 		cy.get("[data-kpi='target']").dblclick();
 		cy.get(".modal:visible").should("contain", "План введен на карточке цели");
 		cy.window().then((win) => {
@@ -548,7 +548,7 @@ context("goal analytics", () => {
 
 	it("Provider selection on a goal", () => {
 		signIn(MANAGER);
-		cy.visit("/app/goal/new");
+		cy.visit("/app/dinext-goal/new");
 		cy.window().its("cur_frm.doc.__islocal").should("eq", 1);
 		cy.window().then((win) => win.cur_frm.set_value({ progress_method: "Auto", metric_source: "Provider" }));
 		cy.window().should((win) => {
@@ -644,7 +644,7 @@ context("goal analytics", () => {
 		cy.window().then((win) => {
 			const [lead, member] = win.cur_frm.doc.items;
 			expect([lead.status, member.status]).to.deep.eq(["Created", "Created"]);
-			return win.frappe.db.get_doc("Goal", member.root_goal).then((goal) => {
+			return win.frappe.db.get_doc("Dinext Goal", member.root_goal).then((goal) => {
 				expect(goal.goal_owner).to.eq(OWNER);
 				expect(goal.parents.map((row) => row.parent_goal)).to.deep.eq([lead.root_goal]);
 				expect(goal.exp_start_date).to.eq(win.cur_frm.doc.period_start);

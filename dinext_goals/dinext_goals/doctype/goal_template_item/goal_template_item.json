@@ -20,6 +20,8 @@
   "start_offset_days",
   "duration_days",
   "description",
+  "include_in_appraisal",
+  "appraisal_kra",
   "metric_section",
   "metric_type",
   "unit",
@@ -304,6 +306,21 @@
    "fieldtype": "Code",
    "label": "Result Formula",
    "options": "Python"
+  },
+  {
+   "fieldname": "include_in_appraisal",
+   "label": "Include in Appraisal",
+   "fieldtype": "Check",
+   "default": "0",
+   "depends_on": "eval:frappe.boot.dinext_goals_hrms"
+  },
+  {
+   "fieldname": "appraisal_kra",
+   "label": "KRA",
+   "fieldtype": "Link",
+   "options": "KRA",
+   "depends_on": "eval:frappe.boot.dinext_goals_hrms && doc.include_in_appraisal",
+   "mandatory_depends_on": "eval:frappe.boot.dinext_goals_hrms && doc.include_in_appraisal"
   }
  ],
  "istable": 1,

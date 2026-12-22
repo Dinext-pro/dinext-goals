@@ -84,7 +84,7 @@
  ],
  "links": [
   {
-   "link_doctype": "Goal",
+   "link_doctype": "Dinext Goal",
    "link_fieldname": "goal_template"
   }
  ],

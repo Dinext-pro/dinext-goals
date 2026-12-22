@@ -161,6 +161,7 @@ export class GoalMap {
 		this.zoom = 1;
 		this.orient = localStorage.getItem(ORIENT_KEY) === "LR" ? "LR" : "TB";
 		this.show_linked = false;
+		this.applying_filters = true;
 		this.make_filters();
 		this.make_body();
 		this.ready = new Promise((resolve) => frappe.require(ECHARTS_ASSETS, resolve)).then(() => this.make_chart());
@@ -179,7 +180,9 @@ export class GoalMap {
 	}
 
 	make_filters() {
-		const reload = () => this.load();
+		const reload = () => {
+			if (!this.applying_filters) this.load();
+		};
 		const months = month_options();
 		// When one bound passes the other, the other bound follows it.
 		const period = (fieldname, label, other, is_start) =>
@@ -202,7 +205,7 @@ export class GoalMap {
 				fieldname: "root",
 				label: __("Root Goal"),
 				fieldtype: "Link",
-				options: "Goal",
+				options: "Dinext Goal",
 				change: reload,
 			}),
 			status: this.page.add_field({
@@ -210,7 +213,10 @@ export class GoalMap {
 				label: __("Status"),
 				fieldtype: "MultiSelectList",
 				get_data: () => STATUSES.map((status) => ({ label: __(status), value: status, description: "" })),
-				change: reload,
+				change: () => {
+					if (!this.applying_filters) this.statusSelected = true;
+					reload();
+				},
 			}),
 			period_from: period("period_from", __("Period From"), "period_to", true),
 			period_to: period("period_to", __("Period To"), "period_from", false),
@@ -246,6 +252,7 @@ export class GoalMap {
 		this.page.set_primary_action(__("Refresh"), reload, "refresh");
 		this.filters.status.set_options();
 		this.filters.status.set_value(["Active"]);
+		this.statusSelected = false;
 	}
 
 	make_body() {
@@ -357,19 +364,33 @@ export class GoalMap {
 		new ResizeObserver(() => this.update_view_rect()).observe(this.$chart[0]);
 	}
 
-	apply_route_options() {
-		const options = frappe.route_options || {};
+	async apply_route_options() {
+		// A Link validates asynchronously. Avoid requesting all roots while the selected one resolves.
+		this.applying_filters = true;
+		clearTimeout(this.load_timer);
+		const options = { ...frappe.route_options };
 		frappe.route_options = null;
-		const pending = Object.entries(options)
-			.filter(([key]) => this.filters[key])
-			.map(([key, value]) => this.filters[key].set_value(value));
-		Promise.all(pending).then(() => this.load());
+		if (options.from_goal_widget) {
+			Object.assign(options, { root: "", goal_type: [], company: "", project: "" });
+			if (!this.statusSelected) options.status = [];
+			this.collapsed.clear();
+		}
+		try {
+			await Promise.all(Object.entries(options)
+				.filter(([key]) => this.filters[key])
+				.map(([key, value]) => this.filters[key].set_value(value)));
+		} finally {
+			this.applying_filters = false;
+		}
+		this.load();
 	}
 
 	get_filters() {
 		const values = { status: this.filters.status.get_value() || [], show_linked: this.show_linked ? 1 : 0 };
 		Object.entries(this.filters).forEach(([key, field]) => {
-			const value = field.get_value();
+			// Link.get_value() reads the input, which stays blank until its title is fetched.
+			// set_value() has already validated and stored the document name on the control.
+			const value = field.df?.fieldtype === "Link" ? field.value : field.get_value();
 			if (key !== "status" && (Array.isArray(value) ? value.length : value)) values[key] = value;
 		});
 		return values;
@@ -1001,7 +1022,7 @@ export class GoalMap {
 		if (params.dataType !== "node" || !params.data) return;
 		const item = params.data;
 		if (item.kind === "goal") {
-			frappe.set_route("Form", "Goal", item.goal);
+			frappe.set_route("Form", "Dinext Goal", item.goal);
 		} else if (item.kind === "linked" && item.card && !item.card.restricted && !item.card.error) {
 			frappe.route_options = item.card.route_options || {};
 			frappe.set_route("List", item.card.doctype);

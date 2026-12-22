@@ -11,7 +11,7 @@ frappe.ui.form.on("Goal Template", {
 	},
 
 	refresh(frm) {
-		if (frm.is_new() || !frm.doc.is_active || !frappe.model.can_create("Goal")) {
+		if (frm.is_new() || !frm.doc.is_active || !frappe.model.can_create("Dinext Goal")) {
 			return;
 		}
 		frm.add_custom_button(__("Create Goals"), () => dinext_goals_open_create_dialog(frm)).addClass(
@@ -63,12 +63,19 @@ async function dinext_goals_open_create_dialog(frm) {
 		{
 			fieldname: "parent_goal",
 			fieldtype: "Link",
-			options: "Goal",
+			options: "Dinext Goal",
 			label: __("Parent Goal", null, "Goal"),
 			get_query: () => ({ filters: { is_group: 1, status: ["not in", ["Closed", "Cancelled"]] } }),
 		},
 		{ fieldname: "company", fieldtype: "Link", options: "Company", label: __("Company"), default: frappe.defaults.get_user_default("Company") },
 	];
+	if (frappe.boot.dinext_goals_hrms && frm.doc.items.some((item) => item.include_in_appraisal)) {
+		fields.push({
+			fieldname: "appraisal_cycle", fieldtype: "Link", options: "Appraisal Cycle",
+			label: __("Appraisal Cycle"), reqd: 1,
+			get_query: () => ({ filters: {status: ["!=", "Completed"]} }),
+		});
+	}
 	if (params.length) {
 		fields.push({ fieldname: "parameters_section", fieldtype: "Section Break", label: __("Parameters") });
 		params.forEach((param) => fields.push(dinext_goals.param_field(param)));
@@ -93,6 +100,7 @@ async function dinext_goals_open_create_dialog(frm) {
 						subject_suffix: values.subject_suffix,
 						parent_goal: values.parent_goal,
 						company: values.company,
+						appraisal_cycle: values.appraisal_cycle,
 						values: paramValues,
 					},
 					freeze: true,
@@ -102,7 +110,7 @@ async function dinext_goals_open_create_dialog(frm) {
 				dialog.hide();
 				frappe.show_alert({ message: __("{0} goals created", [created.length]), indicator: "green" });
 				if (created.length) {
-					frappe.set_route("Form", "Goal", created[0]);
+					frappe.set_route("Form", "Dinext Goal", created[0]);
 				}
 			} finally {
 				dialog.enable_primary_action();

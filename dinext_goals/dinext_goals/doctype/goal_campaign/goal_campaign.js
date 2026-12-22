@@ -9,6 +9,9 @@
 
 	frappe.ui.form.on("Goal Campaign", {
 		setup(frm) {
+			frm.set_query("appraisal_cycle", () => ({
+				filters: {status: ["!=", "Completed"], ...(frm.doc.company ? {company: frm.doc.company} : {})},
+			}));
 			frm.set_query("default_template", () => ({ filters: { is_active: 1 } }));
 			frm.set_query("template", "items", () => ({ filters: { is_active: 1 } }));
 			const group_goals = () => ({ filters: { is_group: 1, status: ["not in", ["Closed", "Cancelled"]] } });
@@ -388,7 +391,7 @@
 				{
 					fieldname: "parent_goal",
 					fieldtype: "Link",
-					options: "Goal",
+					options: "Dinext Goal",
 					label: __("Parent Goal", null, "Goal"),
 					depends_on: "eval:!doc.parent_row",
 					get_query: () => ({ filters: { is_group: 1, status: ["not in", ["Closed", "Cancelled"]] } }),
@@ -434,10 +437,10 @@
 				const parent = row.parent_row
 					? `${__("Row", null, "Goal Campaign")} ${esc(row.parent_row)}`
 					: row.parent_goal
-					? `<a href="/app/goal/${encodeURIComponent(row.parent_goal)}">${esc(row.parent_goal)}</a>`
+					? `<a href="/app/dinext-goal/${encodeURIComponent(row.parent_goal)}">${esc(row.parent_goal)}</a>`
 					: "";
 				const status = row.root_goal
-					? `<a href="/app/goal/${encodeURIComponent(row.root_goal)}">${esc(__(row.status))}</a>`
+					? `<a href="/app/dinext-goal/${encodeURIComponent(row.root_goal)}">${esc(__(row.status))}</a>`
 					: esc(__(row.status));
 				const notes = row.warnings.map((text) => `<div class="text-warning">${esc(text)}</div>`).join("");
 				return `<tr data-row="${esc(row.row_key)}">

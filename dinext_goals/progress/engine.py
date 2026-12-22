@@ -20,6 +20,7 @@ from dinext_goals.constants import (
 	STATUS_DRAFT,
 )
 from dinext_goals.goals import hierarchy
+from dinext_goals.integrations import hrms
 from dinext_goals.progress import formulas, metrics, planning, rollup, scale, sources
 
 FROZEN_STATUSES = (STATUS_CLOSED, STATUS_CANCELLED)
@@ -328,6 +329,11 @@ class Calculator:
 			if name not in self.values:
 				self.compute(name)
 			self.persist(name)
+			doc = self.load(name)
+			if doc.include_in_appraisal or doc.legacy_hr_goal:
+				failed = bool(self.errors) and (name in self.errors or
+					bool(self.errors.keys() & set(hierarchy.get_descendants(name))))
+				hrms.publish(doc, failed=failed)
 		return self.summary(names)
 
 	def summary(self, names: list[str]) -> dict:
@@ -368,6 +374,8 @@ def recalculate_related(doc, *, include_descendants: bool) -> dict:
 	names = recalculation_order(doc.name, include_descendants=include_descendants)
 	if not include_descendants:
 		calculator.values[doc.name] = stored_values(doc)
+		for name, message in (doc.flags.calculation_errors or {}).items():
+			calculator.errors[doc.name if name == NEW_KEY else name] = message
 		names = [name for name in names if name != doc.name]
 	return calculator.run(names)
 

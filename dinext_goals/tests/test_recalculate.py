@@ -188,6 +188,19 @@ class TestGoalMap(GoalTestCase):
 		names = set(map_names(api.get_goal_map(root=self.root.name, status='["On Hold"]')["trees"][0]))
 		self.assertEqual(names, {self.other.name})
 
+	def test_filter_by_owner_before_filtering_descendants(self):
+		for goal in (self.root, self.middle, self.other):
+			activate(goal.name)
+		frappe.db.set_value(
+			GOAL,
+			self.leaf.name,
+			{"goal_owner": OUTSIDER, "exp_start_date": "2026-08-01", "exp_end_date": "2026-08-31"},
+		)
+		trees = api.get_goal_map(
+			goal_owner=[OWNER], status=["Draft"], period_from="2026-08", period_to="2026-08"
+		)["trees"]
+		self.assertIn(self.leaf.name, {node for tree in trees for node in map_names(tree)})
+
 	def test_several_types_and_owners(self):
 		frappe.db.set_value(GOAL, self.other.name, "goal_type", "OKR")
 		frappe.db.set_value(GOAL, self.other.name, "goal_owner", OUTSIDER)

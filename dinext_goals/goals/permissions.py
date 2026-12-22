@@ -154,7 +154,7 @@ def goal_query_conditions(user: str | None = None) -> str | None:
 	names = visible_goal_names(user)
 	if names is None:
 		return None
-	return _names_in("`tabGoal`.`name`", names)
+	return _names_in("`tabDinext Goal`.`name`", names)
 
 
 def goal_log_query_conditions(user: str | None = None) -> str | None:

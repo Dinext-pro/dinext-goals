@@ -19,7 +19,7 @@ from dinext_goals.constants import (
 	STATUS_ACTIVE,
 	STATUS_CANCELLED,
 )
-from dinext_goals.goals import hierarchy, lifecycle
+from dinext_goals.goals import hierarchy, lifecycle, selection
 from dinext_goals.progress import drilldown, engine, planning, sources
 from dinext_goals.providers import list_providers
 
@@ -99,9 +99,10 @@ def get_children(goal: str) -> list[dict]:
 	names = hierarchy.get_child_names(goal)
 	if not names:
 		return []
-	rows = frappe.get_all(
+	rows = frappe.get_list(
 		GOAL,
 		filters={"name": ["in", names]},
+		limit_page_length=0,
 		fields=[
 			"name",
 			"subject",
@@ -191,6 +192,7 @@ def create_goals_from_template(
 	company: str | None = None,
 	values: str | dict | None = None,
 	subject_suffix: str | None = None,
+	appraisal_cycle: str | None = None,
 ) -> list[str]:
 	frappe.has_permission("Goal Template", "read", doc=template, throw=True)
 	return templates.create_goals(
@@ -202,6 +204,7 @@ def create_goals_from_template(
 		company=company,
 		values=_loads(values) or {},
 		subject_suffix=subject_suffix,
+		appraisal_cycle=appraisal_cycle,
 	)
 
 
@@ -319,13 +322,15 @@ def get_goal_map(
 		seeds = [root]
 	else:
 		filters: list = []
-		if statuses:
-			filters.append(["status", "in", statuses])
-		elif not cint(include_cancelled):
-			filters.append(["status", "!=", STATUS_CANCELLED])
+		owners = _as_list(goal_owner)
+		if not owners:
+			if statuses:
+				filters.append(["status", "in", statuses])
+			elif not cint(include_cancelled):
+				filters.append(["status", "!=", STATUS_CANCELLED])
 		if types := _as_list(goal_type):
 			filters.append(["goal_type", "in", types])
-		if owners := _as_list(goal_owner):
+		if owners:
 			filters.append(["goal_owner", "in", owners])
 		if company:
 			filters.append(["company", "=", company])
@@ -334,13 +339,14 @@ def get_goal_map(
 		candidates = list(
 			dict.fromkeys(
 				row.name
-				for row in frappe.get_all(
+				for row in frappe.get_list(
 					GOAL,
 					filters=filters,
+					limit_page_length=0,
 					fields=["name", "status", "exp_start_date", "exp_end_date"],
 					order_by="exp_start_date desc, subject asc",
 				)
-				if _matches(row, statuses, period, include_cancelled)
+				if owners or _matches(row, statuses, period, include_cancelled)
 			)
 		)
 		candidate_set = set(candidates)
@@ -352,7 +358,12 @@ def get_goal_map(
 		members.extend(hierarchy.get_descendants(seed))
 	members = list(dict.fromkeys(members))[:MAP_NODE_LIMIT]
 	rows = (
-		{row.name: row for row in frappe.get_all(GOAL, filters={"name": ["in", members]}, fields=NODE_FIELDS)}
+		{
+			row.name: row
+			for row in frappe.get_list(
+				GOAL, filters={"name": ["in", members]}, fields=list(NODE_FIELDS), limit_page_length=0
+			)
+		}
 		if members
 		else {}
 	)
@@ -406,7 +417,9 @@ def get_goal_map(
 @frappe.whitelist()
 def get_map_roots(txt: str | None = None, status: str | None = None) -> list[dict]:
 	frappe.has_permission(GOAL, "read", throw=True)
-	names = frappe.get_all(GOAL, filters={"status": ["!=", STATUS_CANCELLED]}, pluck="name")
+	names = frappe.get_list(
+		GOAL, filters={"status": ["!=", STATUS_CANCELLED]}, pluck="name", limit_page_length=0
+	)
 	parents = hierarchy.get_parents_of(names)
 	roots = [name for name in names if not parents[name]]
 	if not roots:
@@ -416,26 +429,9 @@ def get_map_roots(txt: str | None = None, status: str | None = None) -> list[dic
 		filters["status"] = status
 	if txt:
 		filters["subject"] = ["like", f"%{txt}%"]
-	return frappe.get_all(
+	return frappe.get_list(
 		GOAL, filters=filters, fields=["name", "subject", "status"], order_by="exp_start_date desc", limit=50
 	)
-
-
-NAVBAR_FIELDS = [
-	"name",
-	"subject",
-	"is_group",
-	"metric_type",
-	"current_value",
-	"target",
-	"unit",
-	"currency",
-	"progress",
-	"achievement_percent",
-	"rag_status",
-	"weight",
-	"exp_start_date",
-]
 
 
 @frappe.whitelist()
@@ -445,22 +441,5 @@ def get_navbar_goal() -> dict | None:
 		return None
 	if not frappe.has_permission(GOAL, "read"):
 		return None
-	today = nowdate()
-	candidates = frappe.get_all(
-		GOAL,
-		filters={"goal_owner": frappe.session.user, "status": STATUS_ACTIVE, "exp_start_date": ["<=", today]},
-		or_filters=[["exp_end_date", "is", "not set"], ["exp_end_date", ">=", today]],
-		fields=NAVBAR_FIELDS,
-	)
-	if not candidates:
-		return None
-	parents = hierarchy.get_parents_of(row.name for row in candidates)
-
-	def rank(row):
-		depth = len(hierarchy.ancestor_levels(row.name, parents[row.name]))
-		return (depth, -cint(row.is_group), -flt(row.weight), getdate(row.exp_start_date), row.name)
-
-	top = min(candidates, key=rank)
-	top.pop("weight")
-	top.pop("exp_start_date")
-	return top
+	top, _, _ = selection.personal_goals(getdate(nowdate()))
+	return {key: top.get(key) for key in selection.METRIC_FIELDS} if top else None
