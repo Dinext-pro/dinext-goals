@@ -98,7 +98,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker push "$GOALS_IMAGE"
+          docker push "$GOALS_IMAGE" || docker push "$GOALS_IMAGE"
           reference=$(docker image inspect "$GOALS_IMAGE" --format '{{range .RepoDigests}}{{println .}}{{end}}' \
             | grep -E '^ghcr\.io/dinext-pro/dinext-goals-ci-bench@sha256:[a-f0-9]{64}$')
           python3 - "$GOALS_KEY" "$PROFILE" "$reference" > "$RUNNER_TEMP/goals-image.json" <<'PYTHON'

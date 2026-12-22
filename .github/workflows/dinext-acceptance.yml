@@ -162,7 +162,7 @@ jobs:
           reports="$RUNNER_TEMP/goals-prepared"
           mkdir -p "$reports"
           status=0
-          docker run --rm --network host -e GITHUB_SHA -e RUNNER_TEMP=/reports \
+          docker run --rm --network host --shm-size 1g -e GITHUB_SHA -e RUNNER_TEMP=/reports \
             --volume "$GITHUB_WORKSPACE:/source:ro" --volume "$reports:/reports" \
             "$IMAGE" python /source/.github/ci/goals_bench.py run /source integrated /reports || status=$?
           if test -d "$reports/goals-navigation"; then
@@ -182,7 +182,7 @@ jobs:
     name: Cypress acceptance
     needs: goals
     if: always()
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-slim
     timeout-minutes: 5
     steps:
       - name: Require both Goals acceptance profiles
